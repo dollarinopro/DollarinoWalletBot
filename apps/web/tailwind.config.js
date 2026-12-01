@@ -1,0 +1,50 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  darkMode: 'class',
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        background: 'var(--bg)',
+        card: 'var(--panel)',
+        elevated: 'var(--soft)',
+        border: 'var(--line)',
+        primary: 'var(--gold)',
+        gold: 'var(--gold)',
+        goldsoft: 'var(--gold-soft)',
+        jade: 'var(--jade)',
+        lime: 'var(--lime)',
+        night: 'var(--bg)',
+        paper: '#f3f7fd',
+        ink: '#050a1a',
+        muted: '#5f7096',
+        brand: {
+          50: '#eef4ff',
+          100: '#dbe8ff',
+          400: '#60a5fa',
+          500: '#1652f0',
+          600: '#0b3bb8',
+          700: '#0a34a6',
+          900: '#091d54',
+          DEFAULT: '#1652f0',
+        },
+        cyan: '#00b4ff',
+        flame: '#ff8a00',
+        up: '#0d9455',
+        danger: '#f43f5e',
+        success: '#10d9a3',
+      },
+      fontFamily: {
+        sans: ['Vazirmatn', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'system-ui', 'sans-serif'],
+        display: ['Vazirmatn', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'sans-serif'],
+        num: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Vazirmatn', 'monospace'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+      },
+      boxShadow: {
+        wallet: '0 24px 52px -18px rgba(10, 30, 95, 0.65)',
+        glass: '0 10px 30px -10px rgba(37, 99, 235, 0.10), 0 4px 12px -2px rgba(15, 23, 42, 0.05)',
+      },
+    },
+  },
+  plugins: [],
+};

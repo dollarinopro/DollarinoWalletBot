@@ -1,0 +1,24 @@
+{
+  "name": "dollarino-wallet-copy",
+  "version": "3.0.2",
+  "private": true,
+  "description": "Dollarino Wallet (دلارینو ولت) — Ultra-Fast Autonomous 24/7 On-Chain Copy-Trading & Meme Coin Radar on Cloudflare Pages & Workers",
+  "engines": {
+    "node": ">=20.11.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/core",
+    "apps/worker",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:worker": "npm run dev --workspace=apps/worker",
+    "dev:worker:cf": "npm run dev:cf --workspace=apps/worker",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=packages/core && npm run build --workspace=apps/web",
+    "typecheck": "npm run typecheck --workspace=packages/core && npm run typecheck --workspace=apps/worker && npm run typecheck --workspace=apps/web",
+    "test": "npm test --workspace=packages/core && npm test --workspace=apps/worker",
+    "deploy": "npm run build && npx wrangler deploy"
+  }
+}

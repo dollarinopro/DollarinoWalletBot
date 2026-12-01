@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="cosmic" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+    <title>دلارینو ولت (Dollarino Wallet) — کپی‌ترید هوشمند ۲۴/۷ و رادار دکس</title>
+    <meta
+      name="description"
+      content="پلتفرم کیف‌پول‌محور کپی‌ترید هوشمند ۲۴/۷ دلارینو متصل به تمام ولت‌های سازگار (Solana, Ethereum, Tron, BNB)، استراتژی سود مرکب با هوش مصنوعی و رادار لحظه‌ای دکس."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="دلارینو ولت — کپی‌ترید هوشمند ۲۴/۷ و رادار دکس" />
+    <meta property="og:image" content="/dollarino-preview.jpg" />
+    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef3fc" media="(prefers-color-scheme: light)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="دلارینو ولت" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('dollarino_copy_theme') || 'cosmic';
+          var isLight = t === 'paper';
+          var d = document.documentElement;
+          d.setAttribute('data-theme', t);
+          d.classList.toggle('theme-light', isLight);
+          d.classList.toggle('dark', !isLight);
+          var lang = localStorage.getItem('dollarino_copy_lang') || 'fa';
+          d.lang = lang;
+          d.dir = lang === 'en' ? 'ltr' : 'rtl';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="antialiased selection:bg-blue-500/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

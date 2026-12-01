@@ -1,0 +1,1643 @@
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+[dir='ltr'] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+[dir='rtl'] {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+/* ==========================================================================
+   DOLLARINO DESIGN SYSTEM — APPLE iOS CUPERTINO + LOGO COBALT & AMBER
+   Authentic Paper (Day) & Cosmic (Night) Liquid Glass Theme
+   ========================================================================== */
+:root,
+html[data-theme='paper'],
+html.theme-light {
+  color-scheme: light;
+  --bg: #eef3fc;
+  --bg-art:
+    radial-gradient(640px 320px at 88% -8%, rgba(22, 82, 240, 0.11), transparent 72%),
+    radial-gradient(520px 280px at 12% 16%, rgba(16, 185, 129, 0.07), transparent 70%),
+    linear-gradient(180deg, #f4f7fd 0%, #eaeff8 100%);
+  --panel: #ffffff;
+  --panel-solid: #ffffff;
+  --panel-translucent: rgba(255, 255, 255, 0.97);
+  --glass-a: rgba(255, 255, 255, 0.96);
+  --glass-b: rgba(241, 245, 252, 0.92);
+  --glass-border: rgba(30, 58, 138, 0.14);
+  --rim: rgba(255, 255, 255, 0.98);
+  --rim-soft: rgba(30, 58, 138, 0.16);
+  --hairline-glass: rgba(30, 58, 138, 0.20);
+  --accent-soft: #93c5fd;
+  --ink: #0f172a;
+  --solid: #f3f6fc;
+  --header-glass: rgba(238, 243, 252, 0.97);
+
+  --soft: rgba(15, 23, 42, 0.048);
+  --text: #0f172a;
+  --muted: #334155;
+  --faint: #475569;
+  --line: rgba(30, 58, 138, 0.15);
+  --line-strong: rgba(22, 82, 240, 0.34);
+
+  --gold: #1652f0;
+  --gold-soft: #2563eb;
+  --gold-deep: #0b3bb8;
+  --gold-a: #3b82f6;
+  --gold-b: #1652f0;
+  --gold-c: #0b3bb8;
+
+  --amber: #d97706;
+  --jade: #065f46;
+  --rose: #9f1239;
+  --blue: #0369a1;
+  --lime: #065f46;
+  --flame: #ea580c;
+
+  --bg-app: #eef3fc;
+  --bg-surface: #ffffff;
+  --bg-soft: rgba(15, 23, 42, 0.048);
+  --border-app: rgba(30, 58, 138, 0.14);
+  --border-strong: rgba(22, 82, 240, 0.34);
+  --text-main: #0f172a;
+  --text-sub: #273449;
+  --text-dim: #475569;
+  --brand: #1652f0;
+  --signal: #065f46;
+  --loss: #9f1239;
+}
+
+html[data-theme='cosmic'],
+html.dark {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --bg-art:
+    radial-gradient(680px 360px at 85% -6%, rgba(22, 82, 240, 0.24), transparent 72%),
+    radial-gradient(520px 320px at 14% 20%, rgba(16, 185, 129, 0.12), transparent 70%),
+    linear-gradient(180deg, #0b1220 0%, #0d1628 100%);
+  --panel: #131e38;
+  --panel-solid: #131e38;
+  --panel-translucent: rgba(19, 30, 56, 0.97);
+  --glass-a: rgba(25, 39, 72, 0.96);
+  --glass-b: rgba(19, 30, 56, 0.94);
+  --glass-border: rgba(148, 163, 184, 0.26);
+  --rim: rgba(255, 255, 255, 0.56);
+  --rim-soft: rgba(148, 163, 184, 0.30);
+  --hairline-glass: rgba(148, 163, 184, 0.28);
+  --accent-soft: #38bdf8;
+  --ink: #f8fafc;
+  --solid: #182542;
+  --header-glass: rgba(11, 18, 32, 0.97);
+
+  --soft: rgba(255, 255, 255, 0.085);
+  --text: #f8fafc;
+  --muted: #e2e8f0;
+  --faint: #b6c6de;
+  --line: rgba(148, 163, 184, 0.24);
+  --line-strong: rgba(56, 189, 248, 0.44);
+
+  --gold: #2563eb;
+  --gold-soft: #60a5fa;
+  --gold-deep: #1d4ed8;
+  --gold-a: #38bdf8;
+  --gold-b: #2563eb;
+  --gold-c: #1d4ed8;
+
+  --amber: #fcd34d;
+  --jade: #34d399;
+  --rose: #ff8598;
+  --blue: #7dd3fc;
+  --lime: #34d399;
+  --flame: #fdba74;
+
+  --bg-app: #0b1220;
+  --bg-surface: #131e38;
+  --bg-soft: rgba(255, 255, 255, 0.085);
+  --border-app: rgba(148, 163, 184, 0.24);
+  --border-strong: rgba(56, 189, 248, 0.44);
+  --text-main: #f8fafc;
+  --text-sub: #e2e8f0;
+  --text-dim: #b6c6de;
+  --brand: #7cb3ff;
+  --signal: #34d399;
+  --loss: #ff8598;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--gold);
+    color: #ffffff;
+  }
+
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  select {
+    color-scheme: inherit;
+    background-color: var(--panel);
+    color: var(--text);
+  }
+}
+
+.app-shell {
+  background: var(--bg-art), var(--bg);
+  color: var(--text);
+}
+
+/* Crisp Telegram-Solid Frosted Card (zero bleed-through overlap) */
+.glass {
+  background: var(--header-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.panel,
+.glass-card,
+.tg-card {
+  background: var(--panel-translucent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 8px 24px -10px rgba(37, 99, 235, 0.08),
+    0 2px 8px -2px rgba(15, 23, 42, 0.05);
+}
+
+.tg-card {
+  border-radius: 22px;
+}
+
+html.dark .panel,
+html.dark .glass-card,
+html.dark .tg-card,
+html[data-theme='cosmic'] .panel,
+html[data-theme='cosmic'] .glass-card,
+html[data-theme='cosmic'] .tg-card {
+  background: var(--panel-translucent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow:
+    0 12px 28px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Elevated Solid Cupertino Modal / Drawer Surface (Opaque & high-contrast in BOTH Light & Dark modes) */
+.panel-elevated {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  color: var(--text);
+  box-shadow:
+    0 32px 80px -20px rgba(15, 23, 42, 0.34),
+    0 12px 28px -10px rgba(15, 23, 42, 0.16);
+}
+html.dark .panel-elevated,
+html[data-theme='cosmic'] .panel-elevated {
+  background: #0b1428;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--text);
+  box-shadow:
+    0 32px 80px -20px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+@media (max-width: 1024px) {
+  .panel,
+  .glass-card,
+  .tg-card,
+  html.dark .panel,
+  html.dark .glass-card,
+  html.dark .tg-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--panel);
+  }
+  .dock-glass-body {
+    background:
+      linear-gradient(180deg, var(--bg), var(--panel)),
+      radial-gradient(120% 90% at 50% -20%, rgba(255, 255, 255, 0.25), transparent 60%);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+}
+
+.panel-hover {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 260ms ease;
+}
+.panel-hover:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: 0 18px 38px -18px rgba(22, 82, 240, 0.26);
+}
+
+.surface-soft,
+.panel-soft {
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.hairline {
+  border-color: var(--line);
+}
+
+.field,
+.input-pro {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.field:focus,
+.input-pro:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent);
+}
+.field::placeholder,
+.input-pro::placeholder {
+  color: var(--faint);
+}
+
+/* Signature Dollarino MAIN PERSONAL WALLET Card (Obsidian & Champagne Gold — Unmistakably Primary) */
+.ios-wallet-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #12100d;
+  background-image:
+    linear-gradient(270deg, rgba(16, 13, 9, 0.84) 0%, rgba(22, 18, 12, 0.62) 55%, rgba(18, 15, 10, 0.22) 100%),
+    url('/images/main-wallet-dark.webp');
+  background-size: cover;
+  background-position: left center;
+  border: 1.5px solid rgba(251, 191, 36, 0.48);
+  box-shadow:
+    0 24px 52px -18px rgba(120, 74, 10, 0.48),
+    inset 0 1px 0 rgba(254, 240, 138, 0.28);
+  color: #ffffff;
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease, color 0.28s ease;
+}
+
+/* Signature Cosmic Smart Vault Card */
+.ios-vault-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #071640;
+  background-image:
+    linear-gradient(112deg, rgba(4, 12, 34, 0.90) 0%, rgba(11, 30, 88, 0.70) 56%, rgba(7, 20, 56, 0.30) 100%),
+    url('/images/wallet-vault-bg.webp');
+  background-size: cover;
+  background-position: left center;
+  border: 1px solid rgba(96, 165, 250, 0.38);
+  box-shadow:
+    0 24px 52px -18px rgba(7, 24, 78, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease, color 0.28s ease;
+}
+
+/* Hero Banner Cards with Bespoke 3D Artworks */
+.hero-trophy-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #07122b;
+  background-image:
+    linear-gradient(110deg, rgba(5, 11, 28, 0.92) 0%, rgba(9, 22, 58, 0.76) 54%, rgba(6, 14, 38, 0.42) 100%),
+    url('/images/copytrade-trophy.webp');
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  box-shadow: 0 22px 48px -20px rgba(8, 22, 68, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease, color 0.28s ease;
+}
+
+.hero-radar-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #061024;
+  background-image:
+    linear-gradient(110deg, rgba(4, 10, 26, 0.92) 0%, rgba(8, 20, 48, 0.76) 56%, rgba(6, 16, 36, 0.40) 100%),
+    url('/images/smart-wallet-radar.webp');
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  box-shadow: 0 22px 48px -20px rgba(6, 18, 56, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease, color 0.28s ease;
+}
+
+.hero-shield-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #061124;
+  background-image:
+    linear-gradient(112deg, rgba(4, 12, 28, 0.93) 0%, rgba(6, 22, 46, 0.78) 58%, rgba(4, 14, 30, 0.48) 100%),
+    url('/images/antirug-shield-dapp.webp');
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  box-shadow: 0 20px 44px -20px rgba(5, 30, 48, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease, color 0.28s ease;
+}
+
+.hero-connect-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #061333;
+  background-image:
+    linear-gradient(112deg, rgba(4, 12, 34, 0.90) 0%, rgba(10, 28, 76, 0.74) 58%, rgba(6, 20, 54, 0.38) 100%),
+    url('/images/trust-wallet-connect-banner.webp');
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  color: #ffffff;
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease, color 0.28s ease;
+}
+
+/* Quant Console Surface (Adaptive Dark Cosmic & Bright Cupertino Paper) */
+.console-lab {
+  position: relative;
+  overflow: hidden;
+  background-color: #07122a;
+  background-image: linear-gradient(155deg, #0b193d 0%, #061026 55%, #040a1a 100%);
+  border: 1px solid rgba(59, 130, 246, 0.30);
+  box-shadow: 0 24px 56px -24px rgba(8, 28, 92, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+.console-grid {
+  background-color: #07122a;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+    linear-gradient(155deg, #0b193d 0%, #061026 55%, #040a1a 100%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+/* ============================================================================
+   LIGHT MODE (PAPER) — IDENTICAL 3D ARTWORKS ON BRIGHT PEARLESCENT BACKDROPS
+   RTL-aware frosted readability scrims guarantee crisp >= 9:1 text contrast
+   ============================================================================ */
+html[data-theme='paper'] .ios-wallet-card {
+  background-color: #fbf7ef;
+  background-image:
+    linear-gradient(270deg, rgba(255, 252, 246, 0.90) 0%, rgba(253, 248, 238, 0.68) 54%, rgba(253, 247, 236, 0.14) 100%),
+    url('/images/light/main-wallet-light.webp');
+  border: 1.5px solid rgba(217, 119, 6, 0.34);
+  box-shadow:
+    0 20px 44px -22px rgba(180, 83, 9, 0.24),
+    0 6px 18px -10px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  color: #1c1408;
+}
+
+html[data-theme='paper'] .ios-vault-card {
+  background-color: #eef5ff;
+  background-image:
+    linear-gradient(270deg, rgba(250, 252, 255, 0.93) 0%, rgba(240, 247, 255, 0.80) 56%, rgba(242, 248, 255, 0.22) 100%),
+    url('/images/light/wallet-vault-bg.webp');
+  border-color: rgba(22, 82, 240, 0.18);
+  box-shadow:
+    0 20px 44px -22px rgba(22, 82, 240, 0.20),
+    0 6px 18px -10px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #0b1530;
+}
+
+html[data-theme='paper'] .hero-trophy-card {
+  background-color: #f4f7ff;
+  background-image:
+    linear-gradient(270deg, rgba(251, 253, 255, 0.95) 0%, rgba(246, 249, 255, 0.88) 52%, rgba(246, 249, 255, 0.36) 82%, rgba(246, 249, 255, 0.18) 100%),
+    url('/images/light/copytrade-trophy.webp');
+  border-color: rgba(217, 119, 6, 0.22);
+  box-shadow:
+    0 18px 42px -22px rgba(180, 83, 9, 0.16),
+    0 6px 18px -10px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #0b1530;
+}
+
+html[data-theme='paper'] .hero-radar-card {
+  background-color: #f0f6ff;
+  background-image:
+    linear-gradient(270deg, rgba(250, 253, 255, 0.96) 0%, rgba(244, 249, 255, 0.90) 54%, rgba(242, 249, 255, 0.44) 82%, rgba(242, 249, 255, 0.22) 100%),
+    url('/images/light/smart-wallet-radar.webp');
+  border-color: rgba(14, 165, 233, 0.24);
+  box-shadow:
+    0 18px 42px -22px rgba(2, 132, 199, 0.18),
+    0 6px 18px -10px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #0b1530;
+}
+
+html[data-theme='paper'] .hero-shield-card {
+  background-color: #eefbf7;
+  background-image:
+    linear-gradient(270deg, rgba(247, 253, 250, 0.95) 0%, rgba(238, 250, 246, 0.86) 56%, rgba(240, 251, 248, 0.42) 86%, rgba(240, 251, 248, 0.24) 100%),
+    url('/images/light/antirug-shield-dapp.webp');
+  border-color: rgba(16, 185, 129, 0.26);
+  box-shadow:
+    0 16px 38px -20px rgba(5, 150, 105, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #0b1530;
+}
+
+html[data-theme='paper'] .hero-connect-card {
+  background-color: #eef5ff;
+  background-image:
+    linear-gradient(270deg, rgba(250, 252, 255, 0.96) 0%, rgba(242, 247, 255, 0.90) 58%, rgba(242, 248, 255, 0.44) 88%, rgba(242, 248, 255, 0.26) 100%),
+    url('/images/light/trust-wallet-connect-banner.webp');
+  border-color: rgba(22, 82, 240, 0.20);
+  box-shadow:
+    0 18px 40px -22px rgba(22, 82, 240, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: #0b1530;
+}
+
+html[data-theme='paper'] .console-lab {
+  background-color: #f6f9ff;
+  background-image: linear-gradient(155deg, #ffffff 0%, #f3f7ff 58%, #eaf1ff 100%);
+  border: 1px solid rgba(22, 82, 240, 0.14);
+  box-shadow:
+    0 18px 40px -24px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  color: #0b1530;
+}
+
+html[data-theme='paper'] .console-grid {
+  background-color: #f6f9ff;
+  background-image:
+    linear-gradient(rgba(22, 82, 240, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(22, 82, 240, 0.055) 1px, transparent 1px),
+    linear-gradient(155deg, #ffffff 0%, #f3f7ff 58%, #eaf1ff 100%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+/* Adaptive Light Frosted Glass & High-Contrast Typography inside Light Hero/Console Cards */
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) .ios-glass-stat {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(22, 82, 240, 0.16);
+  box-shadow:
+    0 8px 20px -14px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  color: #0b1530;
+}
+
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) .ios-glass-btn {
+  background: rgba(255, 255, 255, 0.90);
+  border-color: rgba(22, 82, 240, 0.20);
+  color: #0b1530;
+  box-shadow:
+    0 8px 18px -12px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) .ios-glass-btn:hover {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(22, 82, 240, 0.42);
+}
+
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(input, select) {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(22, 82, 240, 0.24) !important;
+  color: #0b1530 !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) input::placeholder {
+  color: #475569 !important;
+  opacity: 1 !important;
+}
+
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) .text-white:not(.btn-gold):not(.btn-cobalt):not(.btn-emerald):not(.btn-danger):not(.ios-glass-emerald-btn):not(.bg-blue-600):not(.bg-emerald-600):not(.bg-emerald-700):not(.bg-emerald-500):not(.bg-rose-500):not(.bg-gradient-to-br) {
+  color: #0b1530 !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.text-blue-100, .text-blue-100\/75, .text-blue-100\/80, .text-blue-100\/85, .text-blue-100\/90, .text-blue-200, .text-blue-200\/60, .text-blue-200\/75, .text-blue-200\/80, .text-blue-200\/85, .text-blue-200\/90, .text-emerald-100\/80, .text-slate-300, .text-slate-400) {
+  color: #1e293b !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.text-blue-300) {
+  color: #1d4ed8 !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.text-emerald-200, .text-emerald-200\/90, .text-emerald-300, .text-emerald-400) {
+  color: #065f46 !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.text-amber-200, .text-amber-300, .text-amber-400) {
+  color: #92400e !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.text-rose-200, .text-rose-300, .text-rose-400) {
+  color: #9f1239 !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.text-sky-200, .text-sky-200\/90, .text-sky-300, .text-sky-400) {
+  color: #0369a1 !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.bg-slate-950\/55, .bg-slate-950\/60, .bg-slate-950\/70) {
+  background-color: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(22, 82, 240, 0.16) !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) :is(.bg-white\/5, .bg-white\/10, .bg-white\/15) {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) .border-white\/10,
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) .border-white\/15,
+html[data-theme='paper'] :is(.ios-wallet-card, .ios-vault-card, .hero-trophy-card, .hero-radar-card, .hero-shield-card, .hero-connect-card, .console-lab) .border-white\/20 {
+  border-color: rgba(22, 82, 240, 0.18) !important;
+}
+html[data-theme='paper'] .ios-wallet-card .bg-blue-600,
+html[data-theme='paper'] .ios-wallet-card .bg-blue-600 *,
+html[data-theme='paper'] .ios-wallet-card .bg-emerald-500,
+html[data-theme='paper'] .ios-wallet-card .bg-emerald-500 *,
+html[data-theme='paper'] .ios-wallet-card .bg-emerald-600,
+html[data-theme='paper'] .ios-wallet-card .bg-emerald-600 *,
+html[data-theme='paper'] .ios-vault-card .bg-blue-600,
+html[data-theme='paper'] .ios-vault-card .bg-emerald-600,
+html[data-theme='paper'] .ios-vault-card .bg-emerald-700,
+html[data-theme='paper'] .console-lab .bg-blue-600 {
+  color: #ffffff !important;
+}
+
+/* Global Dark/Light Accent Text & Placeholder Contrast Guarantees */
+html[data-theme='cosmic'] .text-\[var\(--gold\)\],
+html.dark .text-\[var\(--gold\)\] {
+  color: #7cb3ff !important;
+}
+html[data-theme='cosmic'] .text-amber-500,
+html.dark .text-amber-500,
+html[data-theme='cosmic'] .text-amber-600,
+html.dark .text-amber-600,
+html[data-theme='cosmic'] .text-amber-700,
+html.dark .text-amber-700,
+html[data-theme='cosmic'] .text-yellow-500,
+html.dark .text-yellow-500,
+html[data-theme='cosmic'] .text-yellow-600,
+html.dark .text-yellow-600 {
+  color: #fcd34d !important;
+}
+html[data-theme='cosmic'] .text-orange-500,
+html.dark .text-orange-500,
+html[data-theme='cosmic'] .text-orange-600,
+html.dark .text-orange-600,
+html[data-theme='cosmic'] .text-orange-700,
+html.dark .text-orange-700 {
+  color: #fdba74 !important;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #475569;
+  opacity: 1;
+}
+html[data-theme='cosmic'] input::placeholder,
+html[data-theme='cosmic'] textarea::placeholder,
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+/* iOS Frosted Glass Controls inside Dark Hero Cards */
+.ios-glass-stat {
+  background: rgba(5, 14, 42, 0.54);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ios-glass-btn {
+  background: rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.ios-glass-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+  transform: translateY(-1px);
+}
+.ios-glass-btn:active {
+  transform: scale(0.97);
+}
+
+.ios-glass-gold-btn {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.94), rgba(217, 119, 6, 0.94));
+  border: 1px solid rgba(254, 240, 138, 0.55);
+  color: #0b1220;
+  font-weight: 900;
+  box-shadow: 0 10px 26px -10px rgba(245, 158, 11, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.ios-glass-gold-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.ios-glass-emerald-btn {
+  background: linear-gradient(135deg, #047857 0%, #065f46 100%);
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  color: #ffffff;
+  font-weight: 900;
+  box-shadow: 0 10px 26px -10px rgba(4, 120, 87, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.ios-glass-emerald-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* Signature Tactile Buttons with Diagonal Specular Sweep */
+.btn-gold,
+.btn-cobalt,
+.btn-tg,
+.btn-emerald,
+.btn-danger,
+.btn-ghost {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1652f0 52%, #0b3bb8 100%);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -10px rgba(22, 82, 240, 0.55);
+}
+.btn-cobalt,
+.btn-tg {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1652f0 52%, #0b3bb8 100%);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -10px rgba(22, 82, 240, 0.55);
+}
+.btn-emerald {
+  background: linear-gradient(135deg, #047857 0%, #065f46 100%);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -10px rgba(4, 120, 87, 0.48);
+}
+.btn-danger {
+  background: linear-gradient(135deg, #dc2626 0%, #be123c 100%);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -10px rgba(190, 18, 60, 0.45);
+}
+.btn-ghost {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.btn-gold:hover:not(:disabled),
+.btn-cobalt:hover:not(:disabled),
+.btn-tg:hover:not(:disabled),
+.btn-emerald:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1.5px);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  border-color: var(--line-strong);
+}
+.btn-gold:active:not(:disabled),
+.btn-cobalt:active:not(:disabled),
+.btn-emerald:active:not(:disabled),
+.btn-danger:active:not(:disabled),
+.btn-ghost:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.btn-gold::after,
+.btn-cobalt::after,
+.btn-emerald::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 48%, transparent 72%);
+  transform: translateX(-140%);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.btn-gold:hover::after,
+.btn-cobalt:hover::after,
+.btn-emerald:hover::after {
+  transform: translateX(140%);
+}
+
+/* Crisp Apple Segmented Tab Bar */
+.tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--panel);
+  border: 1px solid var(--border-app);
+  box-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+@media (min-width: 640px) {
+  .tab-bar {
+    display: inline-flex;
+    border-radius: 9999px;
+  }
+}
+
+.tab-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text-sub);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.2s ease;
+}
+@media (min-width: 640px) {
+  .tab-pill {
+    border-radius: 9999px;
+  }
+}
+.tab-pill:hover {
+  color: var(--text-main);
+  background: var(--soft);
+  border-color: var(--line);
+}
+.tab-pill-active {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #2563eb 0%, #1652f0 55%, #0b3bb8 100%) !important;
+  border-color: rgba(147, 197, 253, 0.38) !important;
+  box-shadow: 0 6px 16px -5px rgba(22, 82, 240, 0.48);
+}
+
+/* Text Tokens & Tabular Numbers */
+.text-main { color: var(--text-main); }
+.text-sub { color: var(--text-sub); }
+.text-dim { color: var(--text-dim); }
+.text-brand { color: var(--brand); }
+.text-jade { color: var(--jade); }
+.text-loss { color: var(--loss); }
+.text-amber { color: var(--amber); }
+
+.num,
+.font-num,
+.tabular {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.pill-tab {
+  @apply px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all whitespace-nowrap;
+}
+
+/* Smooth Range Slider */
+input[type='range'].smooth-range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent !important;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+}
+input[type='range'].smooth-range-input::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 6px;
+}
+input[type='range'].smooth-range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid var(--gold);
+  box-shadow: 0 4px 12px rgba(22, 82, 240, 0.38);
+  margin-top: -8px;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+input[type='range'].smooth-range-input::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+input[type='range'].smooth-range-input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid var(--gold);
+  box-shadow: 0 4px 12px rgba(22, 82, 240, 0.38);
+  cursor: pointer;
+}
+
+/* Live Ticker Bar Animation */
+@keyframes ticker {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ticker var(--ticker-duration, 38s) linear infinite;
+}
+.animate-ticker:hover,
+.animate-ticker:focus-within {
+  animation-play-state: paused;
+}
+.ticker-edge-fade {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 28px, #000 calc(100% - 28px), transparent 100%);
+}
+
+/* Ambient Animations */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  50% { opacity: 0.72; box-shadow: 0 0 0 7px transparent; }
+}
+@keyframes tabEnterSmooth {
+  from { opacity: 0; transform: translateY(8px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes floatGentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+.live-dot { animation: pulse-dot 2s ease-in-out infinite; }
+.tab-enter { animation: tabEnterSmooth 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-float { animation: floatGentle 4.2s ease-in-out infinite; }
+
+/* ==========================================================================
+   SIGNATURE DOLLARINO LIQUID GLASS CURVED-NOTCH MOBILE BOTTOM DOCK
+   ========================================================================== */
+@property --tab-a { syntax: '<color>'; inherits: true; initial-value: #64748b; }
+@property --tab-b { syntax: '<color>'; inherits: true; initial-value: #1e293b; }
+@property --tab-cap { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0.14); }
+
+.liquid-shell {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 460px;
+  margin-inline: auto;
+  height: calc(84px + env(safe-area-inset-bottom, 0px));
+  direction: ltr;
+  z-index: 40;
+  pointer-events: none;
+  user-select: none;
+}
+/* Full-width bottom scrim prevents underlying page text from peeking around the dock crescent notch */
+.liquid-shell::before {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(106px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(
+    to top,
+    var(--bg) 56%,
+    color-mix(in srgb, var(--bg) 88%, transparent) 80%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+.liquid-shell * {
+  pointer-events: auto;
+}
+
+.dock-glass-body {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(241, 245, 249, 0.98));
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+html.dark .dock-glass-body {
+  background:
+    linear-gradient(180deg, rgba(18, 30, 56, 0.96), rgba(9, 14, 28, 0.99));
+}
+
+.dock-rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none !important;
+}
+
+.dock-tabs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 84px;
+  display: grid;
+  grid-template-columns: 1fr 80px 1fr;
+}
+
+.dock-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.liquid-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 19px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #475569;
+  direction: rtl;
+  --tab-a: #94a3b8;
+  --tab-b: #475569;
+  --tab-cap: rgba(0, 0, 0, 0.14);
+  transition: --tab-a 0.35s, --tab-b 0.35s, --tab-cap 0.35s, color 0.35s;
+}
+html.dark .liquid-tab,
+html[data-theme='cosmic'] .liquid-tab {
+  color: #94a3b8;
+  --tab-a: #64748b;
+  --tab-b: #cbd5e1;
+}
+
+.liquid-tab svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  flex: none;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.35s;
+}
+
+.liquid-tab[aria-selected='true'] {
+  color: #1d4ed8;
+  --tab-a: #60a5fa;
+  --tab-b: #1e3a8a;
+  --tab-cap: rgba(37, 99, 235, 0);
+  font-weight: 800;
+}
+html.dark .liquid-tab[aria-selected='true'],
+html[data-theme='cosmic'] .liquid-tab[aria-selected='true'] {
+  color: #7dd3fc;
+  --tab-a: #38bdf8;
+  --tab-b: #e0f2fe;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+}
+
+.liquid-tab[aria-selected='true'] svg {
+  transform: translateY(-2px) scale(1.08);
+  filter: drop-shadow(0 2px 6px rgba(37, 99, 235, 0.25));
+}
+html.dark .liquid-tab[aria-selected='true'] svg,
+html[data-theme='cosmic'] .liquid-tab[aria-selected='true'] svg {
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.48));
+}
+
+.liquid-tab:active svg {
+  transform: scale(0.84);
+  transition-duration: 0.12s;
+}
+
+.dock-ind {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 46px;
+  height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(90deg, #3b82f6, #1d4ed8);
+  box-shadow: 0 0 10px 1px rgba(37, 99, 235, 0.36);
+  transition: transform 0.55s cubic-bezier(0.3, 1.25, 0.5, 1), opacity 0.25s;
+  will-change: transform;
+  pointer-events: none !important;
+}
+html.dark .dock-ind,
+html[data-theme='cosmic'] .dock-ind {
+  background: linear-gradient(90deg, #2563eb, #7dd3fc, #2563eb);
+  box-shadow: 0 0 12px 2px rgba(56, 189, 248, 0.55);
+}
+.dock-ind.no-anim {
+  transition: none;
+}
+
+.dock-fab {
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  translate: -50% 0;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s, border-color 0.3s;
+}
+.dock-fab:active {
+  transform: scale(0.92);
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border-radius: 999px;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* Compatibility aliases for StrategyDrawer, SparklineChart & ToastHost */
+:root,
+html[data-theme='paper'] {
+  --brand-soft: var(--gold-soft);
+  --panel-alt: var(--soft);
+  --soft-hover: rgba(22, 82, 240, 0.08);
+  --jade-soft: rgba(4, 120, 87, 0.12);
+  --rose-soft: rgba(190, 18, 60, 0.12);
+  --amber-soft: rgba(180, 83, 9, 0.12);
+}
+html[data-theme='cosmic'],
+html.dark {
+  --brand-soft: var(--gold-soft);
+  --panel-alt: var(--soft);
+  --soft-hover: rgba(148, 163, 184, 0.14);
+  --jade-soft: rgba(16, 185, 129, 0.14);
+  --rose-soft: rgba(244, 63, 94, 0.14);
+  --amber-soft: rgba(245, 158, 11, 0.14);
+}
+.dl-card {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 20px 44px -18px rgba(15, 23, 42, 0.24);
+}
+.dl-glass {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 20px 44px -18px rgba(15, 23, 42, 0.28);
+}
+.dl-input {
+  background: var(--soft);
+  color: var(--text);
+  border: 1px solid var(--line);
+  outline: none;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.dl-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent);
+}
+
+/* ==========================================================================
+   LIQUID GLASS FLOATING AI ORB & SHEET — EXACT DOLLARINO ASSISTIVETOUCH
+   ========================================================================== */
+.dz-orb {
+  --size: 58px;
+  --edge: 12px;
+  --dock: calc(var(--edge) + var(--size) * 0.54);
+  position: fixed;
+  z-index: 85;
+  direction: ltr;
+  width: var(--size);
+  height: var(--size);
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    left 0.6s cubic-bezier(0.3, 1.3, 0.5, 1),
+    top 0.35s cubic-bezier(0.3, 1.2, 0.5, 1),
+    translate 0.65s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+@media (max-width: 639px) {
+  .dz-orb {
+    --size: 46px;
+    --dock: calc(var(--edge) + var(--size) * 0.54);
+  }
+}
+@media (max-height: 500px) {
+  .dz-orb {
+    --size: 38px;
+    --dock: calc(var(--edge) + var(--size) * 0.54);
+  }
+}
+.dz-orb.drag {
+  transition: none;
+  cursor: grabbing;
+}
+.dz-orb.docked[data-side='left'] {
+  translate: calc(var(--dock) * -1) 0;
+}
+.dz-orb.docked[data-side='right'] {
+  translate: var(--dock) 0;
+}
+.dz-orb.docked:hover,
+.dz-orb.docked:focus-within {
+  translate: 0 0;
+}
+.dz-orb.docked .dz-wrap {
+  opacity: 0.78;
+  transform: scale(0.88);
+}
+.dz-orb.docked:hover .dz-wrap {
+  opacity: 1;
+  transform: scale(1);
+}
+.dz-wrap {
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  animation: dzFloat 5.5s ease-in-out infinite;
+  transition: opacity 0.4s, transform 0.6s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.dz-orb.drag .dz-wrap {
+  animation-play-state: paused;
+}
+@keyframes dzFloat {
+  50% {
+    translate: 0 -4px;
+  }
+}
+
+.dz-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: inherit;
+  border-radius: 19px;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.dz-orb:hover .dz-btn {
+  transform: scale(1.08);
+}
+.dz-orb:active .dz-btn,
+.dz-orb.drag .dz-btn {
+  transform: scale(0.93);
+  transition-duration: 0.15s;
+}
+.dz-btn:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 4px;
+}
+
+.dz-glass {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  filter: url(#dzGlassFx) drop-shadow(0 10px 14px rgba(15, 35, 120, 0.34)) drop-shadow(0 2px 3px rgba(15, 35, 120, 0.24));
+}
+.dz-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+  background: linear-gradient(
+      115deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.55) 46%,
+      rgba(255, 255, 255, 0.08) 54%,
+      transparent 68%
+    )
+    0 0 / 260% 100%;
+  background-position: 140% 0;
+  animation: dzSheen 6.5s ease-in-out infinite;
+  mix-blend-mode: soft-light;
+}
+@keyframes dzSheen {
+  0%,
+  55% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+.dz-top {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 38%, transparent 55%);
+}
+
+.dz-ai {
+  position: absolute;
+  bottom: -8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.65));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  -webkit-backdrop-filter: blur(10px) saturate(190%);
+  backdrop-filter: blur(10px) saturate(190%);
+  box-shadow:
+    inset 0 1.5px 1px #fff,
+    inset 0 -4px 7px rgba(37, 99, 235, 0.22),
+    0 8px 14px -5px rgba(20, 40, 120, 0.45),
+    0 0 0 1px rgba(37, 99, 235, 0.12);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.dz-orb[data-side='left'] .dz-ai {
+  right: -9px;
+}
+.dz-orb[data-side='right'] .dz-ai {
+  left: -9px;
+}
+.dz-orb:hover .dz-ai {
+  transform: scale(1.12);
+}
+.dz-bot {
+  width: 17px;
+  height: 17px;
+  display: block;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: 50% 80%;
+}
+.dz-orb:hover .dz-bot {
+  transform: rotate(-9deg);
+}
+.dz-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dzBlink 5s infinite;
+}
+@keyframes dzBlink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+.dz-ant {
+  animation: dzAnt 2.2s ease-in-out infinite;
+}
+@keyframes dzAnt {
+  50% {
+    opacity: 0.35;
+  }
+}
+.dz-spark {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  filter: drop-shadow(0 1px 2px rgba(16, 185, 129, 0.55));
+  animation: dzTw 3.4s ease-in-out infinite;
+}
+@keyframes dzTw {
+  50% {
+    transform: scale(1.2) rotate(14deg);
+    opacity: 0.85;
+  }
+}
+
+.dz-trail-particle {
+  position: fixed;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: dzTrailDrop var(--dur, 680ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes dzTrailDrop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.55) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx, 0px) * 0.22), calc(-50% + var(--dy, 26px) * 0.14)) scale(1.06) rotate(calc(var(--rot, 24deg) * 0.25));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 26px))) scale(0.25) rotate(var(--rot, 24deg));
+  }
+}
+
+/* Center Liquid Glass Hero Orb with Animated Candlesticks & Cute Orb Robot */
+.dz-hero-orb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 30%;
+  animation: dzFloat 5.2s ease-in-out infinite;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dz-hero-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(110% 85% at 28% 14%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.14) 55%, rgba(22, 82, 240, 0.24) 100%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.42) 0%, rgba(56, 189, 248, 0.18) 52%, rgba(22, 82, 240, 0.34) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  -webkit-backdrop-filter: blur(18px) saturate(210%);
+  backdrop-filter: blur(18px) saturate(210%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.92),
+    inset 0 -8px 16px rgba(22, 82, 240, 0.3),
+    0 16px 34px -8px rgba(15, 35, 120, 0.48),
+    0 4px 12px rgba(0, 200, 255, 0.22);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+html[data-theme='cosmic'] .dz-hero-shell,
+html.dark .dz-hero-shell {
+  background:
+    radial-gradient(110% 85% at 28% 14%, rgba(255, 255, 255, 0.34), rgba(56, 189, 248, 0.14) 52%, rgba(22, 82, 240, 0.34) 100%),
+    linear-gradient(155deg, rgba(24, 52, 130, 0.58) 0%, rgba(14, 165, 233, 0.2) 52%, rgba(15, 32, 88, 0.68) 100%);
+  border-color: rgba(255, 255, 255, 0.44);
+}
+.dz-hero-candles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.7;
+}
+.dz-hero-bot {
+  position: relative;
+  z-index: 2;
+  width: 62%;
+  height: 62%;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.dz-hero-top {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, transparent 45%);
+  pointer-events: none;
+}
+.dz-hero-spark {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  filter: drop-shadow(0 1px 3px rgba(16, 185, 129, 0.6));
+  animation: dzTw 3.2s ease-in-out infinite;
+}
+
+.liquid-ai-sheet {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 28px 68px -18px rgba(4, 12, 36, 0.52);
+}
+html[data-theme='paper'] .liquid-ai-sheet {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 28px 68px -18px rgba(15, 23, 42, 0.25);
+}
+html[data-theme='cosmic'] .liquid-ai-sheet,
+html.dark .liquid-ai-sheet {
+  background: rgba(9, 17, 36, 0.96);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ==================== AUTHENTIC APPLE iOS CUPERTINO SLIDING SWITCH ==================== */
+.ios-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  cursor: pointer;
+  direction: ltr;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 180ms ease;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.ios-switch:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+.ios-switch[data-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ios-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28), 0 0.5px 1px rgba(0, 0, 0, 0.16);
+  display: grid;
+  place-items: center;
+  transition: transform 280ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    width 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.ios-switch:active:not([data-disabled='true']) .ios-switch-knob {
+  width: calc(var(--knob-size) + 4px);
+}
+.ios-switch[aria-checked='true']:active:not([data-disabled='true']) .ios-switch-knob {
+  transform: translateX(calc(var(--knob-travel) - 4px));
+}
+.ios-switch[aria-checked='true'] .ios-switch-knob {
+  transform: translateX(var(--knob-travel));
+}
+
+/* AI Chart Drawing Animations */
+@keyframes aiDrawStroke {
+  from {
+    stroke-dashoffset: 640;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+.ai-chart-draw {
+  stroke-dasharray: 640;
+  animation: aiDrawStroke 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ==========================================================================
+   MOBILE 60 FPS ANTI-LAG PERFORMANCE OPTIMIZATIONS & TELEGRAM SETTINGS POLISH
+   ========================================================================== */
+button,
+a,
+[role='button'],
+[role='tab'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 1024px) {
+  /* Disable costly 22px backdrop-filter blur on dozens of scrolling cards -> instant 60 FPS scroll! */
+  .panel,
+  .glass-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--panel) !important;
+    box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.14) !important;
+    contain: layout style;
+  }
+
+  html.dark .panel,
+  html.dark .glass-card,
+  html[data-theme='cosmic'] .panel,
+  html[data-theme='cosmic'] .glass-card {
+    background: #111b33 !important;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  .animate-float {
+    animation: none !important;
+  }
+}
+
+/* Telegram-Style Settings Grouped Card */
+.tg-group {
+  background: var(--panel);
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.tg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 16px;
+  text-align: start;
+  transition: background-color 140ms ease;
+}
+.tg-row + .tg-row {
+  border-top: 1px solid var(--line);
+}
+.tg-row:hover {
+  background: var(--soft);
+}
+.tg-row:active {
+  background: var(--soft);
+}
+
+/* ==========================================================================
+   v3.0.0 TOP-ANCHORED LIQUID GLASS TOAST ANIMATION & CONTRAST POLISH
+   ========================================================================== */
+@keyframes toastSlideDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-slide-down {
+  animation: toastSlideDown 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Ensure razor-sharp readable contrast in Light Mode for subtle secondary badges */
+html[data-theme='paper'] .text-dim {
+  color: #475569;
+}
+html[data-theme='paper'] .text-sub {
+  color: #334155;
+}
+
+
+
+
+

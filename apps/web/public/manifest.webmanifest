@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "دلارینو ولت — کپی‌ترید هوشمند و رادار دکس",
+  "short_name": "دلارینو",
+  "description": "کیف‌پول چندشبکه‌ای (SOL, ETH, TRX, BNB)، کپی‌ترید هوشمند ۲۴/۷ با اجماع هوش مصنوعی، رادار زنده دکس و سود مرکب",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#1652f0",
+  "lang": "fa",
+  "dir": "rtl",
+  "categories": ["finance", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "خانه و کیف‌پول", "short_name": "خانه", "url": "/?tab=wallet" },
+    { "name": "کپی‌ترید تریدرها", "short_name": "تریدرها", "url": "/?tab=traders" },
+    { "name": "رادار دکس", "short_name": "رادار", "url": "/?tab=radar" },
+    { "name": "تنظیمات", "short_name": "تنظیمات", "url": "/?tab=vault" }
+  ]
+}

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.wrangler/
+.npm/
+.data/
+apps/worker/.data/
+apps/worker/data/
+.arena/
+.cache/
+.dev.vars
+.env
+.env.local
+*.log
+*.zip
+.DS_Store
+coverage/

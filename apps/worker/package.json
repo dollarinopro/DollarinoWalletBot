@@ -1,0 +1,29 @@
+{
+  "name": "@dollarino/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx watch --exclude data --exclude 'data/**' src/dev-server.ts",
+    "dev:cf": "wrangler dev --config ../../wrangler.toml --ip 0.0.0.0 --port 8787 --local",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dollarino/core": "*",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "hono": "^4.6.14",
+    "qrcode": "^1.5.4",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250214.0",
+    "@hono/node-server": "^1.13.7",
+    "@types/qrcode": "^1.5.6",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "wrangler": "^3.99.0"
+  }
+}
