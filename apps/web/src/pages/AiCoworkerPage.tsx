@@ -42,9 +42,10 @@ import { CoworkerChatSurface, DollarinoAiHeroOrb } from '../components/FloatingA
 import { IosSwitch } from '../components/IosSwitch';
 import { CustomSelect } from '../components/CustomSelect';
 import { MultiAiCouncilPanel } from '../components/MultiAiCouncilPanel';
+import { PersonalTrainableAiPanel } from '../components/PersonalTrainableAiPanel';
 import { fmtFullDateTime } from '../lib/format';
 
-type AiSubTab = 'coworker' | 'council' | 'journal';
+type AiSubTab = 'coworker' | 'council' | 'my_ai' | 'journal';
 const SUBTAB_KEY = 'dollarino_ai_subtab_v1';
 
 /** Isolates signed USD/pct tokens inside mixed Persian journal strings so -$0.11 and (-1.1%) never flip in RTL */
@@ -352,7 +353,7 @@ export function AiCoworkerPage({
           </div>
 
           {/* Segmented Sub-Tab Switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl surface-soft w-full sm:w-auto">
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl surface-soft w-full sm:w-auto">
             <button
               type="button"
               onClick={() => changeSubTab('coworker')}
@@ -374,6 +375,16 @@ export function AiCoworkerPage({
               <Users className="w-3.5 h-3.5 shrink-0" />
               <span className="sm:hidden truncate">{t(lang, 'شورای AI', 'Council')}</span>
               <span className="hidden sm:inline">{t(lang, 'شورای چند AI', 'Multi-AI')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => changeSubTab('my_ai')}
+              className={`py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-black inline-flex items-center justify-center gap-1 sm:gap-1.5 transition cursor-pointer whitespace-nowrap min-w-0 ${
+                subTab === 'my_ai' ? 'bg-violet-600 text-white shadow-sm' : 'text-sub hover:text-main'
+              }`}
+            >
+              <Bot className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t(lang, 'ایجنت من (My AI)', 'Train My AI')}</span>
             </button>
             <button
               type="button"
@@ -442,6 +453,9 @@ export function AiCoworkerPage({
           />
         </section>
       )}
+
+      {/* ==================== TAB 0B: PERSONAL TRAINABLE AI (MY AI) ==================== */}
+      {subTab === 'my_ai' && <PersonalTrainableAiPanel isFa={lang === 'fa'} />}
 
       {/* ==================== TAB 1: FULL-SCREEN PRO AI STUDIO ==================== */}
       {subTab === 'coworker' && (

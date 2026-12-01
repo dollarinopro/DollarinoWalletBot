@@ -1373,5 +1373,76 @@ export interface AiChartAnalysis {
   analyzedAt: string;
 }
 
+// ==================== UNIFIED TERMINAL, PINE v6 IDE, WEBHOOKS & CEX/PERP TYPES ====================
+
+export type Direction = 'LONG' | 'SHORT';
+export type MarketType = 'SPOT' | 'FUTURES';
+export type DirectionMode = 'BOTH' | 'LONG_ONLY' | 'SHORT_ONLY';
+export type OrderSide = 'BUY' | 'SELL';
+export type ExchangeProviderId = 'paper' | 'toobit' | 'bitunix' | 'kcex' | 'hyperliquid';
+export type Timeframe = '1m' | '3m' | '5m' | '15m' | '30m' | '1h' | '2h' | '4h' | '1d' | '1w';
+
+export interface Candle {
+  timestamp: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface DollarinoSignal {
+  symbol: string;
+  direction: Direction;
+  timeframe: string;
+  price: string;
+  stopLoss: string;
+  leverage: number;
+  tp1: string;
+  tp2?: string;
+  tp3?: string;
+  slPct?: string;
+  tp1Pct?: string;
+  tp2Pct?: string;
+  tp3Pct?: string;
+  riskMode?: 'PERCENT' | 'ATR';
+  tpClosePcts?: [number, number, number];
+  channelHandle?: string;
+  engineKey?: string;
+  engineLabel?: string;
+  reason?: string;
+}
+
+export interface StrategySignalOutput {
+  timestamp: number;
+  closeTime: number;
+  trend: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  signal: 'LONG' | 'SHORT' | 'NONE';
+  reason: string;
+  price: number;
+  atr: number;
+  rsi: number;
+  stopLoss?: number;
+  tp1?: number;
+  tp2?: number;
+  tp3?: number;
+  riskMode?: 'PERCENT' | 'ATR';
+  stopLossPct?: number;
+  tp1Pct?: number;
+  tp2Pct?: number;
+  tp3Pct?: number;
+  tpClosePcts?: [number, number, number];
+  entryLegs?: Array<{ label: string; price: number; weight: number }>;
+}
+
+export interface CustomIndicatorDefinition {
+  id: string;
+  name: string;
+  description: string;
+  defaultTimeframe: Timeframe;
+  compute: (candles: Candle[], params?: Record<string, number>) => StrategySignalOutput[];
+}
+
+
 
 

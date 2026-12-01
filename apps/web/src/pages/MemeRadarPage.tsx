@@ -35,6 +35,7 @@ import type { AiAnalyzeRequest } from '../components/AiAnalyzeModal';
 import { IosSwitch } from '../components/IosSwitch';
 import { CustomSelect } from '../components/CustomSelect';
 import { CompoundModeBar } from '../components/CompoundModeBar';
+import { SniperProPanel } from '../components/SniperProPanel';
 import type { SettingsSectionId } from './SettingsPage';
 
 const TABS: Array<{ id: 'new' | 'trending' | 'smart_money' | 'safe'; fa: string; en: string }> = [
@@ -373,6 +374,9 @@ export function MemeRadarPage({
 
   return (
     <div className="space-y-3.5 sm:space-y-4">
+      {/* V11.7.2 + V4.0 MULTI-CHAIN NEW LISTING SNIPER WORKBENCH */}
+      <SniperProPanel isFa={isFa} onQuickSnipe={onQuickScalp} />
+
       {/* 1B. ISOLATED LIVE DEXSCREENER RADAR VAULT BAR */}
       {session && (
         <section className="panel-elevated rounded-3xl p-3.5 sm:p-4 border border-violet-500/35 flex flex-wrap items-center justify-between gap-3">

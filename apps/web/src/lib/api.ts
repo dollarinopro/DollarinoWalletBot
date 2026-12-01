@@ -1725,4 +1725,356 @@ export const api = {
       method: 'POST',
     });
   },
+
+  // --- Unified Pro Suite (Pine v6 IDE, TradingView Webhooks/Alerts, CEX/Perp Connectors, Sniper, MyAI, Treasury) ---
+  getProIdeSamples() {
+    return request<{
+      ok: boolean;
+      samples: Array<{
+        id: string;
+        nameFa: string;
+        nameEn: string;
+        descriptionFa: string;
+        descriptionEn: string;
+        language: 'pine' | 'python' | 'visual';
+        category: string;
+        code: string;
+      }>;
+      indicatorsCatalog: Array<{
+        id: string;
+        name: string;
+        nameFa: string;
+        category: string;
+        overlay: boolean;
+      }>;
+      saved: Array<{
+        id: string;
+        name: string;
+        description: string;
+        language: 'pine' | 'python' | 'visual';
+        code: string;
+        timeframe: string;
+        symbol: string;
+        is_active_bot: number;
+        updated_at: string;
+      }>;
+    }>('/api/pro/ide/samples');
+  },
+
+  evaluateProScript(payload: {
+    language: 'pine' | 'python' | 'visual';
+    code: string;
+    symbol: string;
+    timeframe: QuantTimeframe;
+    initialCapitalUsd?: number;
+    leverage?: number;
+  }) {
+    return request<{
+      ok: boolean;
+      symbol: string;
+      timeframe: QuantTimeframe;
+      candles: QuantCandle[];
+      eval: {
+        valid: boolean;
+        errors: string[];
+        title: string;
+        overlay: boolean;
+        plots: Array<{
+          id: string;
+          title: string;
+          color: string;
+          lineWidth: number;
+          style?: string;
+          pane?: 'main' | 'sub';
+          values: Array<{ time: number; value: number }>;
+        }>;
+        hlines: Array<{ price: number; title: string; color: string; pane?: 'main' | 'sub' }>;
+        markers: Array<{
+          time: number;
+          position: 'aboveBar' | 'belowBar';
+          color: string;
+          shape: 'arrowUp' | 'arrowDown' | 'circle';
+          text: string;
+        }>;
+        boxes?: Array<{
+          id: string;
+          leftTime: number;
+          rightTime: number;
+          top: number;
+          bottom: number;
+          bgColor: string;
+          borderColor: string;
+          text?: string;
+        }>;
+        tables?: Array<{
+          id: string;
+          position: string;
+          rows: number;
+          columns: number;
+          cells: Array<{ row: number; col: number; text: string; textColor?: string; bgColor?: string }>;
+        }>;
+        logs?: Array<{ time: number; level: 'info' | 'warn' | 'error'; message: string }>;
+        inputs?: Array<{ name: string; title: string; type: string; defval: string | number | boolean }>;
+      };
+      backtest: {
+        initialCapitalUsd: number;
+        finalEquityUsd: number;
+        netPnlUsd: number;
+        netReturnPct: number;
+        totalTrades: number;
+        winRatePct: number;
+        profitFactor: number;
+        maxDrawdownPct: number;
+        equityCurve: Array<{ timestamp: number; equityUsd: number }>;
+        trades: Array<{
+          id: number;
+          direction: 'LONG' | 'SHORT';
+          entryPrice: number;
+          exitPrice: number;
+          netPnlUsd: number;
+          pnlPct: number;
+          reason: string;
+        }>;
+      } | null;
+    }>('/api/pro/ide/evaluate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  saveProScript(payload: {
+    id?: string;
+    name: string;
+    description?: string;
+    language: 'pine' | 'python' | 'visual';
+    code: string;
+    timeframe: string;
+    symbol: string;
+    activateOnBot?: boolean;
+  }) {
+    return request<{ ok: boolean; strategy: Record<string, unknown> }>('/api/pro/ide/save', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteProScript(id: string) {
+    return request<{ ok: boolean }>(`/api/pro/ide/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  getProWebhooksOverview() {
+    return request<{
+      ok: boolean;
+      webhookPath: string;
+      secret: string;
+      executionMode: string;
+      defaultMarginUsd: number;
+      defaultLeverage: number;
+      templates: Array<{
+        id: string;
+        nameFa: string;
+        nameEn: string;
+        category: string;
+        defaultDirection: string;
+        descriptionFa: string;
+      }>;
+      alerts: Array<{
+        id: string;
+        name: string;
+        symbol: string;
+        timeframe: string;
+        indicator_id: string;
+        auto_trade: number;
+        margin_usd: number;
+        leverage: number;
+        trigger_count: number;
+        last_reason: string;
+        created_at: string;
+      }>;
+      recentSignals: Array<{
+        id: string;
+        symbol: string;
+        direction: string;
+        timeframe: string;
+        entry_price: string;
+        stop_loss: string;
+        tp1: string;
+        executed_position_id: string | null;
+        created_at: string;
+      }>;
+    }>('/api/pro/webhooks/overview');
+  },
+
+  createProTvAlert(payload: {
+    symbol: string;
+    timeframe: QuantTimeframe;
+    indicatorId: string;
+    autoTrade: boolean;
+    marginUsd: number;
+    leverage: number;
+  }) {
+    return request<{
+      ok: boolean;
+      alert: Record<string, unknown>;
+      immediateEvaluation: { triggered: boolean; direction: string; reasonFa: string; indicatorValue: string };
+    }>('/api/pro/webhooks/alerts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteProTvAlert(id: string) {
+    return request<{ ok: boolean }>(`/api/pro/webhooks/alerts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  parseAndTestWebhookSignal(payload: { rawSignal: string; executeNow?: boolean; marginUsd?: number }) {
+    return request<{
+      ok: boolean;
+      signal: Record<string, unknown>;
+      formatted: string;
+      executedPositionId: string | null;
+    }>('/api/pro/webhooks/parse-and-test', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getProExchanges() {
+    return request<{
+      ok: boolean;
+      supportedProviders: Array<{
+        id: string;
+        name: string;
+        modeFa: string;
+        modeEn: string;
+        requiresSecret: boolean;
+      }>;
+      connections: Array<{
+        id: string;
+        provider: string;
+        label: string;
+        api_key_masked: string;
+        proxy_url: string | null;
+        is_active: number;
+        last_status: string;
+        tested_at: string;
+      }>;
+    }>('/api/pro/exchanges');
+  },
+
+  connectProExchange(payload: {
+    provider: string;
+    label: string;
+    apiKey?: string;
+    apiSecret?: string;
+    proxyUrl?: string;
+  }) {
+    return request<{ ok: boolean; connection: Record<string, unknown> }>('/api/pro/exchanges', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteProExchange(id: string) {
+    return request<{ ok: boolean }>(`/api/pro/exchanges/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  getProSniper() {
+    return request<{
+      ok: boolean;
+      config: {
+        enabled: boolean;
+        mode: string;
+        networks: string[];
+        maxPairAgeMinutes: number;
+        minLiquidityUsd: number;
+        minSafetyScore: number;
+        buyAmountUsd: number;
+        slippagePct: number;
+        tp1Pct: number;
+        tp2Pct: number;
+        slPct: number;
+        trailingStop: boolean;
+        requireSocials: boolean;
+        snipesExecuted: number;
+      };
+      candidates: Array<{
+        id: string;
+        chain: ChainId;
+        symbol: string;
+        name: string;
+        tokenAddress: string;
+        ageMinutes: number;
+        priceUsd: number;
+        liquidityUsd: number;
+        volume5mUsd: number;
+        buySellRatio: number;
+        change5mPct: number;
+        safetyScore: number;
+        honeypot: boolean;
+        mintRenounced: boolean;
+        lpBurnedPct: number;
+      }>;
+    }>('/api/pro/sniper');
+  },
+
+  saveProSniperConfig(payload: Record<string, unknown>) {
+    return request<{ ok: boolean; config: Record<string, unknown> }>('/api/pro/sniper/config', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getPersonalMyAi() {
+    return request<{
+      ok: boolean;
+      agentName: string;
+      isActive: boolean;
+      rules: {
+        style: string;
+        timeframe: string;
+        directionMode: string;
+        riskMode: string;
+        slAtrMult: number;
+        stopLossPct: number;
+        takeProfitPct: number;
+        tpClosePcts: number[];
+        symbols: string[];
+        quantEngine: string;
+        maxLeverage: number;
+      };
+      history: Array<{ role: 'user' | 'assistant'; content: string; ts: string }>;
+    }>('/api/pro/my-ai');
+  },
+
+  trainPersonalMyAi(payload: {
+    instruction?: string;
+    agentName?: string;
+    isActive?: boolean;
+    patchRules?: Record<string, unknown>;
+  }) {
+    return request<{
+      ok: boolean;
+      reply: string;
+      agentName: string;
+      isActive: boolean;
+      rules: {
+        style: string;
+        timeframe: string;
+        directionMode: string;
+        riskMode: string;
+        slAtrMult: number;
+        stopLossPct: number;
+        takeProfitPct: number;
+        tpClosePcts: number[];
+        symbols: string[];
+        quantEngine: string;
+        maxLeverage: number;
+      };
+      history: Array<{ role: 'user' | 'assistant'; content: string; ts: string }>;
+    }>('/api/pro/my-ai/train', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };

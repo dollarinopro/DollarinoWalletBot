@@ -186,6 +186,7 @@ import { createSubscriptionRoutes } from './routes/subscriptions.js';
 import { createAdminRoutes } from './routes/admin.js';
 import { createPublicDocsRoutes } from './routes/public-docs.js';
 import { createQuantDeskRoutes } from './routes/quant-desk.js';
+import { createUnifiedProSuiteRoutes } from './routes/unified-pro-suite.js';
 
 export { CopyBotCoordinator };
 
@@ -246,6 +247,7 @@ export function createApp() {
   app.route('/api/subscriptions', createSubscriptionRoutes());
   app.route('/api/admin', createAdminRoutes());
   app.route('/api/quant', createQuantDeskRoutes());
+  app.route('/api/pro', createUnifiedProSuiteRoutes());
   app.route('/api', createPublicDocsRoutes());
 
   // Live Online USDT -> Toman Rate (ArzDigital primary + real-time Iran USDT/IRT feeds)

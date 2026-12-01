@@ -46,9 +46,11 @@ import { fmtSignedPct, fmtSignedUsd, fmtUsd } from '../lib/format';
 import { CoinIcon } from '../components/CoinIcon';
 import { SmoothSlider } from '../components/SmoothSlider';
 import { TomanEq } from '../components/TomanContext';
-import { QuantSuperChart } from '../components/QuantSuperChart';
+import { TvSuperChartPro, type CustomPineOverlayData } from '../components/TvSuperChartPro';
+import { PineScriptIdeDock } from '../components/PineScriptIdeDock';
+import { TradingViewAndExchangesHub } from '../components/TradingViewAndExchangesHub';
 
-type DeskModeTab = 'terminal' | 'strategies' | 'backtest' | 'scanner';
+type DeskModeTab = 'terminal' | 'pine_ide' | 'strategies' | 'backtest' | 'scanner' | 'tv_exchanges';
 
 const TIMEFRAMES: QuantTimeframe[] = ['5m', '15m', '1h', '4h', '1d'];
 
@@ -140,6 +142,8 @@ export function QuantTerminalPage({
 }) {
   const isFa = lang === 'fa';
   const [subTab, setSubTab] = useState<DeskModeTab>('terminal');
+  const [pineDockOpen, setPineDockOpen] = useState(false);
+  const [pineOverlay, setPineOverlay] = useState<CustomPineOverlayData | null>(null);
   const [markets, setMarkets] = useState<QuantMarketTicker[]>([]);
   const [symbol, setSymbol] = useState<string>('BTCUSDT');
   const [timeframe, setTimeframe] = useState<QuantTimeframe>('1h');
@@ -431,13 +435,15 @@ export function QuantTerminalPage({
             </p>
           </div>
 
-          {/* Sub-navigationSegmented Tabs */}
+          {/* Sub-navigation Segmented Tabs */}
           <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl surface-soft border border-[var(--glass-border)]">
             {[
-              { id: 'terminal' as const, icon: CandlestickChart, fa: 'ترمینال و Perp DEX', en: 'SuperChart & Perp' },
-              { id: 'strategies' as const, icon: Cpu, fa: '۶ استراتژی جدید', en: '6 New Engines' },
+              { id: 'terminal' as const, icon: CandlestickChart, fa: 'SuperChart + فیوچرز', en: 'TV SuperChart & Perp' },
+              { id: 'pine_ide' as const, icon: Flame, fa: 'Pine Script v6 IDE', en: 'Pine v6 & Python IDE' },
+              { id: 'strategies' as const, icon: Cpu, fa: '۶ موتور کوانت', en: '6 Quant Engines' },
               { id: 'backtest' as const, icon: BarChart3, fa: 'بک‌تست و رقابت', en: 'Backtest Studio' },
-              { id: 'scanner' as const, icon: Zap, fa: 'اسکنر سیگنال زنده', en: 'Live Scanner' },
+              { id: 'scanner' as const, icon: Zap, fa: 'اسکنر سیگنال', en: 'Live Scanner' },
+              { id: 'tv_exchanges' as const, icon: ShieldCheck, fa: 'وب‌هوک TV و صرافی‌ها', en: 'TV Webhooks & CEX' },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = subTab === tab.id;
@@ -614,18 +620,43 @@ export function QuantTerminalPage({
                 </div>
               )}
 
-              {/* Interactive HTML5 SuperChart */}
+              {/* Real TradingView Lightweight-Charts SuperChart (Multi-Chart 1/2/4 + Heikin-Ashi + Pine v6 Overlays) */}
               {overview ? (
-                <QuantSuperChart
-                  symbol={symbol}
-                  timeframe={timeframe}
-                  candles={overview.candles}
-                  overlays={overview.overlays}
-                  signals={overview.signalsOnChart}
-                  activeTradeLevels={computedTicketLevels}
-                  dark={dark}
-                  isFa={isFa}
-                />
+                <div className="p-2 space-y-3">
+                  <TvSuperChartPro
+                    isFa={isFa}
+                    symbol={symbol}
+                    timeframe={timeframe}
+                    candles={overview.candles}
+                    snapshot={overview.telemetry}
+                    signals={overview.signalsOnChart}
+                    activePosition={
+                      computedTicketLevels
+                        ? {
+                            direction: computedTicketLevels.direction,
+                            entryPrice: computedTicketLevels.entry,
+                            stopLoss: computedTicketLevels.stopLoss,
+                            tp1: computedTicketLevels.tp1,
+                            tp2: computedTicketLevels.tp2,
+                          }
+                        : null
+                    }
+                    pineOverlay={pineOverlay}
+                    onSelectSymbol={(sym) => setSymbol(sym)}
+                    onOpenPineDock={() => setPineDockOpen((v) => !v)}
+                  />
+
+                  {pineDockOpen && (
+                    <PineScriptIdeDock
+                      isFa={isFa}
+                      symbol={symbol}
+                      timeframe={timeframe}
+                      onApplyOverlay={(ov) => setPineOverlay(ov)}
+                      onClearOverlay={() => setPineOverlay(null)}
+                      onClose={() => setPineDockOpen(false)}
+                    />
+                  )}
+                </div>
               ) : (
                 <div className="h-[420px] grid place-items-center text-sub text-xs">
                   <span className="inline-flex items-center gap-2">
@@ -1436,6 +1467,44 @@ export function QuantTerminalPage({
             </span>
           </div>
         </div>
+      )}
+
+      {/* Full-Screen Pine Script v6 / Python Strategy IDE Tab */}
+      {subTab === 'pine_ide' && (
+        <div className="space-y-4">
+          {overview && (
+            <TvSuperChartPro
+              isFa={isFa}
+              symbol={symbol}
+              timeframe={timeframe}
+              candles={overview.candles}
+              snapshot={overview.telemetry}
+              signals={overview.signalsOnChart}
+              pineOverlay={pineOverlay}
+              onSelectSymbol={(sym) => setSymbol(sym)}
+            />
+          )}
+          <PineScriptIdeDock
+            isFa={isFa}
+            symbol={symbol}
+            timeframe={timeframe}
+            onApplyOverlay={(ov) => setPineOverlay(ov)}
+            onClearOverlay={() => setPineOverlay(null)}
+          />
+        </div>
+      )}
+
+      {/* TradingView Webhook Bridge + 19 Free Alerts + CEX/Perp Exchange Connectors */}
+      {subTab === 'tv_exchanges' && (
+        <TradingViewAndExchangesHub
+          isFa={isFa}
+          symbol={symbol}
+          timeframe={timeframe}
+          onExecutedSignal={() => {
+            void loadMarketsAndPositions();
+            void onRefreshWallet();
+          }}
+        />
       )}
     </div>
   );
