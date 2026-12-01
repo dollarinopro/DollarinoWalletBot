@@ -6,7 +6,7 @@
   "main": "./src/index.ts",
   "scripts": {
     "dev": "tsx watch --exclude data --exclude 'data/**' src/dev-server.ts",
-    "dev:cf": "wrangler dev --config ../../wrangler.toml --ip 0.0.0.0 --port 8787 --local",
+    "dev:cf": "wrangler dev --config ../../wrangler.toml --ip 127.0.0.1 --port 8787 --inspector-port 0 --local",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

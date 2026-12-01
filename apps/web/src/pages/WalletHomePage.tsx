@@ -146,7 +146,7 @@ export function WalletHomePage({
   onBulkSetRulesStatus?: (status: 'active' | 'paused') => Promise<void>;
   onDeleteRule: (ruleId: string) => Promise<void>;
   onEditRule: (rule: CopyRule) => void;
-  onNavigate: (tab: 'traders' | 'radar' | 'shield' | 'ai' | 'vault') => void;
+  onNavigate: (tab: 'quant' | 'traders' | 'radar' | 'shield' | 'ai' | 'vault') => void;
   onKillSwitch: () => void;
   onAnalyzeWithAi?: (req: AiAnalyzeRequest) => void;
   onToggleSleepSafe?: (enabled: boolean) => Promise<void>;
@@ -419,6 +419,47 @@ export function WalletHomePage({
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      {/* NEW v4.0 PRO QUANT TERMINAL & 6-ENGINE LAUNCH BANNER */}
+      <div
+        onClick={() => onNavigate('quant')}
+        className="glass-card rounded-[24px] p-3.5 sm:p-4 border border-blue-500/35 hover:border-blue-500/70 transition cursor-pointer flex flex-wrap items-center justify-between gap-3 relative overflow-hidden"
+        style={{
+          background:
+            'linear-gradient(125deg, rgba(37,99,235,0.16) 0%, rgba(16,185,129,0.10) 55%, rgba(139,92,246,0.10) 100%)',
+        }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white grid place-items-center shrink-0 shadow-md">
+            <LineChart className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-black text-xs sm:text-sm text-main">
+                {t(
+                  lang,
+                  'ترمینال کوانت پرو، سوپرچارت و ۶ استراتژی الگوریتمی نسل جدید',
+                  'Pro Quant Terminal, SuperChart & 6 Next-Gen Quant Engines'
+                )}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white">
+                NEW v4.0
+              </span>
+            </div>
+            <div className="text-[11px] text-sub truncate">
+              {t(
+                lang,
+                'AstraPulse · Vortex Squeeze · Chronos VWAP · Aegis Sweep · Helios · Nexus-6X + فیوچرز دکس غیرحضانتی',
+                'AstraPulse · Vortex Squeeze · Chronos VWAP · Aegis Sweep · Helios · Nexus-6X + Non-Custodial Perp DEX'
+              )}
+            </div>
+          </div>
+        </div>
+        <span className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shrink-0 inline-flex items-center gap-1.5 shadow-sm">
+          <Zap className="w-3.5 h-3.5" />
+          {t(lang, 'بازکردن ترمینال کوانت', 'Open Quant Terminal')}
+        </span>
+      </div>
+
       {/* 1. SIGNATURE DUAL HERO CARDS: MAIN WALLET (OBSIDIAN-GOLD / CHAMPAGNE-IVORY) + 24/7 COPY VAULT (COBALT-EMERALD) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* A) SIGNATURE MAIN PERSONAL WALLET CARD */}

@@ -388,16 +388,16 @@ export function LandingPage({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm sm:text-base font-black tracking-tight truncate">
-                  {isFa ? 'دلارینو ولت' : 'Dollarino Wallet'}
+                  {isFa ? 'دلارینو کوانت پرو' : 'Dollarino Quant OS'}
                 </span>
                 <span className="text-[10px] font-black num px-2 py-0.5 rounded-full bg-blue-500/12 border border-blue-500/25 text-blue-600 dark:text-sky-300">
-                  v{version}
+                  v4.0
                 </span>
               </div>
               <div className="text-[10.5px] text-dim hidden sm:block truncate">
                 {isFa
-                  ? 'ترید خودکار چندشبکه‌ای · کپی‌ترید نهنگ‌ها · رادار میم‌کوین'
-                  : 'Autonomous Multi-Chain Copy-Trade · Live DEX Radar · Smart Vaults'}
+                  ? 'ترمینال کوانت و Perp DEX · ۶ استراتژی نسل جدید · کپی‌ترید نهنگ‌ها · رادار دکس'
+                  : 'Pro Quant SuperChart & Perp DEX · 6 Next-Gen Strategies · Smart CopyVault'}
               </div>
             </div>
           </div>
@@ -541,28 +541,35 @@ export function LandingPage({
 
             <p className="text-sm sm:text-base text-sub leading-relaxed max-w-xl">
               {isFa
-                ? 'دلارینو ولت دستیار هوشمند کپی‌ترید، رادار میم‌کوین، سپر ضداسکم و سود مرکب روی شبکه‌های Solana، Ethereum، BSC، Base و TRON است. با حالت دمو هم‌تراز بازار رایگان تمرین کنید، موجودی واقعی خود را رایگان ببینید و هر زمان آماده بودید با اشتراک از $۱۰/ماه ربات‌های واقعی ۲۴/۷ را روشن کنید.'
-                : 'Dollarino Wallet unifies smart-money Copy-Trading, live Meme Radar, Anti-Rug Shield, and 70/20/10 Compounding across Solana, Ethereum, BSC, Base & TRON. Practice free in live-parity Demo, inspect real wallet balances at $0, and unlock 24/7 live bots from $10/mo.'}
+                ? 'پلتفرم یکپارچه نسل چهارم دلارینو: ترکیب ترمینال حرفه‌ای کوانت و Perp DEX، ۶ استراتژی الگوریتمی کاملاً جدید (AstraPulse، Vortex Squeeze، Chronos VWAP، Aegis Sweep، Helios و Nexus-6X)، کپی‌ترید نهنگ‌ها، رادار دکس، سپر ضداسکم و سود مرکب ۷۰/۲۰/۱۰ در یک ابرکیف‌پول غیرحضانتی.'
+                : 'Dollarino Quant OS v4.0 unifies a zero-lookahead Pro Quant SuperChart & Perp DEX, 6 brand-new institutional quant engines (AstraPulse, Vortex Squeeze, Chronos VWAP, Aegis Sweep, Helios & Nexus-6X), Smart CopyVault, DEX Radar, and 70/20/10 Compounding.'}
             </p>
 
             {/* Primary & Secondary CTAs */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={user ? onEnterDemo : () => onOpenAuth('register')}
-                className="btn-cobalt px-6 py-3.5 rounded-2xl text-sm font-black flex items-center gap-2 cursor-pointer"
+                onClick={onEnterDemo}
+                className="btn-cobalt px-6 py-3.5 rounded-2xl text-sm font-black flex items-center gap-2 cursor-pointer shadow-lg shadow-blue-600/25"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>
-                  {user
-                    ? isFa
-                      ? 'ورود به داشبورد ترید'
-                      : 'Open Trading App'
-                    : isFa
-                      ? 'ثبت‌نام / ورود (رایگان)'
-                      : 'Sign Up / Login (Free)'}
+                  {isFa
+                    ? 'ورود مستقیم به ترمینال کوانت و ولت (دمو زنده)'
+                    : 'Launch Live Quant Terminal & Wallet'}
                 </span>
               </button>
+
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('register')}
+                  className="panel panel-hover px-5 py-3.5 rounded-2xl text-sm font-black flex items-center gap-2 border-blue-500/35 text-main cursor-pointer"
+                >
+                  <Lock className="w-4 h-4 text-blue-500" />
+                  <span>{isFa ? 'ثبت‌نام / ورود حساب' : 'Sign Up / Login'}</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -570,7 +577,7 @@ export function LandingPage({
                 className="panel panel-hover px-5 py-3.5 rounded-2xl text-sm font-black flex items-center gap-2 border-amber-500/40 text-amber-600 dark:text-amber-300 cursor-pointer"
               >
                 <Crown className="w-4 h-4" />
-                <span>{isFa ? 'خرید اشتراک و فعال‌سازی ربات واقعی' : 'Go Pro & Unlock Live Bots'}</span>
+                <span>{isFa ? 'اشتراک Pro' : 'Go Pro'}</span>
               </button>
             </div>
 

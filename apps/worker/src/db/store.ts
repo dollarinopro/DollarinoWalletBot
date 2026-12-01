@@ -555,10 +555,13 @@ export async function getOrCreateWalletSession(
           : 0
         : opts?.mainWalletBalanceUsd ?? 1000;
       const vaultBal = isRealOnChain ? 0 : 200;
+      const copyBal = isRealOnChain ? 0 : 100;
+      const radarBal = isRealOnChain ? 0 : 50;
+      const compoundBal = isRealOnChain ? 0 : 50;
       await env.DB.prepare(
         `INSERT INTO wallet_sessions
-         (wallet_address, chain_type, provider, main_wallet_balance_usd, vault_balance_usd, vault_contract_address, session_key_id, session_key_active, execution_mode, kill_switch_engaged, auto_loop_enabled, last_heartbeat_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'paper', 0, 0, ?, ?, ?)`
+         (wallet_address, chain_type, provider, main_wallet_balance_usd, vault_balance_usd, copy_vault_balance_usd, radar_vault_balance_usd, compound_vault_balance_usd, vault_contract_address, session_key_id, session_key_active, execution_mode, kill_switch_engaged, auto_loop_enabled, last_heartbeat_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'paper', 0, 0, ?, ?, ?)`
       )
         .bind(
           cleanAddr,
@@ -566,6 +569,9 @@ export async function getOrCreateWalletSession(
           opts?.provider ?? 'trust_wallet',
           mainBal,
           vaultBal,
+          copyBal,
+          radarBal,
+          compoundBal,
           vaultAddr,
           sessionKeyId,
           nowIso,
@@ -889,6 +895,16 @@ export async function adjustSubVaultBalanceUsd(
         : vault === 'compound'
           ? 'compound_vault_balance_usd'
           : 'copy_vault_balance_usd';
+    // Ensure legacy NULL sub-vault columns are initialized from vault_balance_usd before applying delta
+    await env.DB.prepare(
+      `UPDATE wallet_sessions
+       SET copy_vault_balance_usd = COALESCE(copy_vault_balance_usd, ROUND(vault_balance_usd * 0.50, 2)),
+           radar_vault_balance_usd = COALESCE(radar_vault_balance_usd, ROUND(vault_balance_usd * 0.25, 2)),
+           compound_vault_balance_usd = COALESCE(compound_vault_balance_usd, ROUND(vault_balance_usd * 0.25, 2))
+       WHERE wallet_address = ? AND copy_vault_balance_usd IS NULL`
+    )
+      .bind(walletAddress)
+      .run();
     await env.DB.prepare(
       `UPDATE wallet_sessions
        SET ${col} = MAX(0, ROUND(COALESCE(${col}, 0) + ?, 2)),

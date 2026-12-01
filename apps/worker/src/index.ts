@@ -185,6 +185,7 @@ import { createAuthRoutes } from './routes/auth.js';
 import { createSubscriptionRoutes } from './routes/subscriptions.js';
 import { createAdminRoutes } from './routes/admin.js';
 import { createPublicDocsRoutes } from './routes/public-docs.js';
+import { createQuantDeskRoutes } from './routes/quant-desk.js';
 
 export { CopyBotCoordinator };
 
@@ -233,17 +234,18 @@ export function createApp() {
   app.get('/api/health', (c) => {
     return c.json({
       ok: true,
-      app: 'Dollarino Wallet Copy-Trade Engine',
-      version: '3.1.0',
+      app: 'Dollarino Unified Quant, Wallet & Copy-Trade OS',
+      version: '4.0.0',
       edgeAutonomous247: true,
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Mount Auth, Subscriptions + Direct Wallet Gateway, Admin Panel, and Public Living Docs
+  // Mount Auth, Subscriptions + Direct Wallet Gateway, Admin Panel, Quant Desk, and Public Living Docs
   app.route('/api/auth', createAuthRoutes());
   app.route('/api/subscriptions', createSubscriptionRoutes());
   app.route('/api/admin', createAdminRoutes());
+  app.route('/api/quant', createQuantDeskRoutes());
   app.route('/api', createPublicDocsRoutes());
 
   // Live Online USDT -> Toman Rate (ArzDigital primary + real-time Iran USDT/IRT feeds)

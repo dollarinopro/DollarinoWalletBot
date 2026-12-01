@@ -80,6 +80,9 @@ const SettingsPage = lazy(() =>
 const PublicVerifyPage = lazy(() =>
   import('./pages/PublicVerifyPage').then((m) => ({ default: m.PublicVerifyPage }))
 );
+const QuantTerminalPage = lazy(() =>
+  import('./pages/QuantTerminalPage').then((m) => ({ default: m.QuantTerminalPage }))
+);
 
 const BASE_TICKER_ITEMS: LiveTickerItem[] = [
   { symbol: 'BTC', price: 96420, changePct24h: 2.4 },
@@ -120,6 +123,7 @@ export default function App() {
       const candidate = fromUrl || localStorage.getItem('dollarino_active_tab_v1');
       if (
         candidate === 'wallet' ||
+        candidate === 'quant' ||
         candidate === 'traders' ||
         candidate === 'radar' ||
         candidate === 'shield' ||
@@ -2151,6 +2155,15 @@ export default function App() {
             onOpenBotConsent={() => setBotConsentOpen(true)}
             onToggleTradingEngine={handleToggleTradingEngine}
             onOpenAiSettings={() => openSettingsSection('ai_council')}
+          />
+        ) : tab === 'quant' ? (
+          <QuantTerminalPage
+            lang={lang}
+            dark={theme === 'cosmic'}
+            vaultFreeUsd={session?.radarVaultBalanceUsd ?? session?.vaultBalanceUsd ?? 250}
+            onRefreshWallet={refreshWalletState}
+            onNotify={pushToast}
+            onOpenVaultTransfer={() => setVaultModal({ open: true, mode: 'deposit', vault: 'radar' })}
           />
         ) : tab === 'traders' ? (
           <TradersPage

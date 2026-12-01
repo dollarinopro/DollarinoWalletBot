@@ -50,7 +50,108 @@ import type {
   WalletGuardrails,
   WalletMultiChainAsset,
   WalletSessionState,
+  ExecutableQuantSignal,
+  QuantBacktestResult,
+  QuantCandle,
+  QuantDirection,
+  QuantStrategyKey,
+  QuantStrategyMeta,
+  QuantStrategyParams,
+  QuantTimeframe,
 } from '@dollarino/core';
+
+export interface QuantMarketTicker {
+  symbol: string;
+  base: string;
+  quote: string;
+  nameEn: string;
+  nameFa: string;
+  category: 'MAJOR' | 'L1' | 'SOL_ECO' | 'AI' | 'DEFI' | 'MEME';
+  lastPrice: number;
+  changePct24h: number;
+  high24h: number;
+  low24h: number;
+  volume24hUsd: number;
+  fundingRatePct: number;
+  openInterestUsd: number;
+  maxLeverage: number;
+  source: 'live_feed' | 'deterministic_anchor';
+}
+
+export interface QuantPerpPosition {
+  id: string;
+  walletAddress: string;
+  symbol: string;
+  provider: 'HYPERLIQUID' | 'BITUNIX' | 'PAPER_QUANT';
+  direction: QuantDirection;
+  strategyKey: string;
+  strategyLabel: string;
+  marginUsd: number;
+  leverage: number;
+  notionalUsd: number;
+  entryPrice: number;
+  markPrice: number;
+  liquidationPrice: number;
+  stopLoss: number;
+  tp1: number;
+  tp2: number;
+  tp3: number;
+  tp1Hit: boolean;
+  tp2Hit: boolean;
+  tp3Hit: boolean;
+  remainingPct: number;
+  realizedPnlUsd: number;
+  unrealizedPnlUsd: number;
+  feesPaidUsd: number;
+  roePct: number;
+  status: 'OPEN' | 'CLOSED';
+  closeReason?: string | null;
+  openedAt: string;
+  closedAt?: string | null;
+}
+
+export interface QuantDeskOverviewPayload {
+  ticker: QuantMarketTicker;
+  source: string;
+  strategy: QuantStrategyMeta;
+  candles: QuantCandle[];
+  orderBook: {
+    bids: Array<{ price: string; size: string; totalUsd: number }>;
+    asks: Array<{ price: string; size: string; totalUsd: number }>;
+    spreadPct: string;
+    imbalancePct: number;
+  };
+  overlays: {
+    alma21: Array<number | null>;
+    hma34: Array<number | null>;
+    vwap: Array<number | null>;
+    supertrend: Array<number | null>;
+    supertrendDir: Array<1 | -1>;
+    bbUpper: Array<number | null>;
+    bbLower: Array<number | null>;
+  };
+  telemetry: {
+    regime: 'BULL_TREND' | 'BEAR_TREND' | 'SQUEEZE' | 'MEAN_REVERT';
+    rsi14: number;
+    adx14: number;
+    atr: number;
+  };
+  signalsOnChart: Array<{
+    index: number;
+    timestamp: number;
+    direction: QuantDirection;
+    price: number;
+    priceFormatted: string;
+    confidence: number;
+    stopLoss?: number;
+    tp1?: number;
+    tp2?: number;
+    tp3?: number;
+    reasonEn: string;
+    reasonFa: string;
+  }>;
+  activeSignal: ExecutableQuantSignal | null;
+}
 
 export type StatsResetScope =
   | 'all'
@@ -1509,6 +1610,119 @@ export const api = {
     }>('/api/security/council-audit', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  // ==================== PRO QUANT DESK, NEW STRATEGIES & PERP DEX (v4.0.0) ====================
+  getQuantStrategies() {
+    return request<{ strategies: QuantStrategyMeta[] }>('/api/quant/strategies');
+  },
+
+  getQuantMarkets(refresh = false) {
+    return request<{
+      count: number;
+      markets: QuantMarketTicker[];
+      perpProviders: Array<{ id: string; name: string; feeBps: number; nonCustodial: boolean }>;
+    }>(`/api/quant/markets${refresh ? '?refresh=1' : ''}`);
+  },
+
+  getQuantOverview(params: {
+    symbol: string;
+    timeframe: QuantTimeframe;
+    strategy: QuantStrategyKey;
+    leverage?: number;
+  }) {
+    const q = new URLSearchParams({
+      symbol: params.symbol,
+      timeframe: params.timeframe,
+      strategy: params.strategy,
+      leverage: String(params.leverage ?? 5),
+    });
+    return request<QuantDeskOverviewPayload>(`/api/quant/overview?${q.toString()}`);
+  },
+
+  getLiveQuantSignals(params?: { timeframe?: QuantTimeframe; strategy?: QuantStrategyKey | 'ALL' }) {
+    const q = new URLSearchParams();
+    if (params?.timeframe) q.set('timeframe', params.timeframe);
+    if (params?.strategy) q.set('strategy', params.strategy);
+    return request<{ count: number; signals: ExecutableQuantSignal[] }>(`/api/quant/signals/live?${q.toString()}`);
+  },
+
+  runQuantBacktest(payload: {
+    strategyKey?: QuantStrategyKey;
+    compareAll?: boolean;
+    symbol: string;
+    timeframe: QuantTimeframe;
+    bars?: number;
+    initialCapitalUsd?: number;
+    riskPerTradePct?: number;
+    leverage?: number;
+    directionMode?: 'BOTH' | 'LONG_ONLY' | 'SHORT_ONLY';
+    strategyParams?: QuantStrategyParams;
+  }) {
+    return request<{
+      source: string;
+      result?: QuantBacktestResult;
+      leaderboard?: Array<{
+        strategyKey: QuantStrategyKey;
+        code: string;
+        nameEn: string;
+        nameFa: string;
+        accentHex: string;
+        netPnlUsd: number;
+        totalReturnPct: number;
+        winRatePct: number;
+        profitFactor: number;
+        sharpeRatio: number;
+        maxDrawdownPct: number;
+        totalTrades: number;
+        tp1HitRatePct: number;
+      }>;
+    }>('/api/quant/backtest', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getQuantPerpPositions() {
+    return request<{
+      vaultFreeUsd: number;
+      openCount: number;
+      openPositions: QuantPerpPosition[];
+      closedPositions: QuantPerpPosition[];
+    }>('/api/quant/positions');
+  },
+
+  placeQuantPerpOrder(payload: {
+    symbol: string;
+    direction: QuantDirection;
+    provider?: 'HYPERLIQUID' | 'BITUNIX' | 'PAPER_QUANT';
+    strategyKey?: QuantStrategyKey | 'manual_desk';
+    marginUsd: number;
+    leverage: number;
+    stopLoss?: number;
+    tp1?: number;
+    tp2?: number;
+    tp3?: number;
+    slPct?: number;
+    tp1Pct?: number;
+  }) {
+    return request<{
+      position: QuantPerpPosition;
+      vaultFreeUsd: number;
+    }>('/api/quant/order', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  closeQuantPerpPosition(positionId: string) {
+    return request<{
+      settledPnlUsd: number;
+      returnedToVaultUsd: number;
+      vaultFreeUsd: number;
+    }>(`/api/quant/positions/${encodeURIComponent(positionId)}/close`, {
+      method: 'POST',
     });
   },
 };

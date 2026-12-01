@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Bot,
+  CandlestickChart,
   Crosshair,
   Power,
   Search,
@@ -53,6 +54,7 @@ export function CommandPalette({
   const pages = useMemo(
     () => [
       { id: 'wallet' as NavTab, label: isFa ? 'خانه · کیف‌پول و پوزیشن‌های زنده' : 'Home · Wallet & Live Positions', icon: Wallet },
+      { id: 'quant' as NavTab, label: isFa ? 'ترمینال کوانت · سوپرچارت، ۶ استراتژی جدید و Perp DEX' : 'Quant Desk · SuperChart, 6 New Engines & Perp DEX', icon: CandlestickChart },
       { id: 'traders' as NavTab, label: isFa ? 'تریدرها · کشف نهنگ‌ها و تریدرها' : 'Traders · Whales & Top Traders', icon: Trophy },
       { id: 'radar' as NavTab, label: isFa ? 'رادار دکس · رادار زنده دکس‌اسکنر' : 'DEX Radar · Live DexScreener', icon: Crosshair },
       { id: 'shield' as NavTab, label: isFa ? 'سپر ضداسکم و هانی‌پات (GoPlus)' : 'Anti-Rug & Honeypot Shield', icon: ShieldCheck },

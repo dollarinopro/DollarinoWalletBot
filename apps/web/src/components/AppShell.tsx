@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bell,
+  CandlestickChart,
   ChevronLeft,
   ChevronRight,
   Crosshair,
@@ -28,9 +29,21 @@ import { DollarinoBrandMark, WalletLogo } from './BrandLogos';
 import { LiveTickerBar, type LiveTickerItem } from './LiveTickerBar';
 import { IosSwitch } from './IosSwitch';
 
-export type NavTab = 'wallet' | 'traders' | 'radar' | 'shield' | 'ai' | 'vault';
+export type NavTab = 'wallet' | 'quant' | 'traders' | 'radar' | 'shield' | 'ai' | 'vault';
 
-function LiquidDockSvg({ id }: { id: 'wallet' | 'traders' | 'radar' | 'vault' }) {
+function LiquidDockSvg({ id }: { id: 'wallet' | 'quant' | 'traders' | 'radar' | 'vault' }) {
+  if (id === 'quant') {
+    // Pro Quant Terminal & Strategy Lab two-tone candlesticks icon
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="var(--tab-a)" opacity=".24" />
+        <path d="M7.5 5.5v13M12 4.5v15M16.5 6.5v11" stroke="var(--tab-a)" strokeWidth="1.6" strokeLinecap="round" />
+        <rect x="6" y="8.5" width="3" height="6.5" rx="1.2" fill="var(--tab-b)" />
+        <rect x="10.5" y="7" width="3" height="8" rx="1.2" fill="var(--tab-a)" />
+        <rect x="15" y="9.5" width="3" height="5.5" rx="1.2" fill="var(--tab-b)" />
+      </svg>
+    );
+  }
   if (id === 'wallet') {
     // Home (خانه) two-tone Cupertino icon
     return (
@@ -180,24 +193,24 @@ function LiquidGlassDock({
     return () => ro?.disconnect();
   }, [drawShape, moveInd]);
 
-  const leftPair: Array<{ id: 'wallet' | 'traders' | 'radar' | 'vault'; label: string }> = isFa
+  const leftPair: Array<{ id: 'wallet' | 'quant' | 'traders' | 'radar' | 'vault'; label: string }> = isFa
     ? [
-        { id: 'vault', label: 'تنظیمات' },
         { id: 'radar', label: 'رادار دکس' },
+        { id: 'quant', label: 'کوانت' },
       ]
     : [
         { id: 'wallet', label: 'Home' },
-        { id: 'traders', label: 'Traders' },
+        { id: 'quant', label: 'Quant' },
       ];
 
-  const rightPair: Array<{ id: 'wallet' | 'traders' | 'radar' | 'vault'; label: string }> = isFa
+  const rightPair: Array<{ id: 'wallet' | 'quant' | 'traders' | 'radar' | 'vault'; label: string }> = isFa
     ? [
         { id: 'traders', label: 'تریدرها' },
         { id: 'wallet', label: 'خانه' },
       ]
     : [
+        { id: 'traders', label: 'Traders' },
         { id: 'radar', label: 'DEX Radar' },
-        { id: 'vault', label: 'Settings' },
       ];
 
   return (
@@ -371,10 +384,16 @@ export function AppShell({
   const navItems: Array<{ id: NavTab; label: string; desc: string; icon: typeof Home; badge?: number }> = [
     {
       id: 'wallet',
-      label: t(lang, 'خانه', 'Home'),
-      desc: isFa ? 'کیف‌پول، خزانه و پوزیشن‌ها' : 'Wallet, Vault & live positions',
+      label: t(lang, 'خانه و کیف‌پول', 'Home & Wallet'),
+      desc: isFa ? 'کیف‌پول، خزانه‌ها و پوزیشن‌ها' : 'Wallet, Vaults & live positions',
       icon: Home,
       badge: openPositionsCount > 0 ? openPositionsCount : undefined,
+    },
+    {
+      id: 'quant',
+      label: t(lang, 'ترمینال کوانت و Perp', 'Quant Desk & Perp'),
+      desc: isFa ? 'سوپرچارت، ۶ استراتژی جدید و بک‌تست' : 'SuperChart, 6 New Engines & Perp DEX',
+      icon: CandlestickChart,
     },
     {
       id: 'traders',
@@ -437,14 +456,14 @@ export function AppShell({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-black text-[14.5px] text-main tracking-tight truncate">
-                  {t(lang, 'دلارینو ولت', 'Dollarino Wallet')}
+                  {t(lang, 'دلارینو کوانت پرو', 'Dollarino Quant OS')}
                 </span>
                 <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/35 text-emerald-600 dark:text-emerald-300">
-                  24/7
+                  v4.0
                 </span>
               </div>
               <div className="text-[10px] text-dim truncate">
-                {isFa ? 'کپی‌ترید هوشمند و رادار دکس' : 'Smart Copy-Trade & Radar'}
+                {isFa ? 'ترمینال کوانت · کپی‌ترید · رادار دکس' : 'Quant Desk · CopyVault · DEX Radar'}
               </div>
             </div>
           )}
