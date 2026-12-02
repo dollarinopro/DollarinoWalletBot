@@ -1288,13 +1288,68 @@ authRoutes.post('/login', async (c) => {
 });
 
 authRoutes.post('/quick-demo', async (c) => {
-  return c.json(
-    {
-      error: 'برای ورود به دلارینو از یکی از ۳ روش امن (کیف‌پول، تلگرام یا گوگل) استفاده کنید.',
-      code: 'AUTH_METHOD_REQUIRED',
+  const demoEmail = 'guest.demo@dollarinopro.io';
+  const demoUsername = 'guest_demo';
+  let row = await c.env.DB.prepare(
+    `SELECT id, email, username, display_name, role, telegram_id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1`
+  )
+    .bind(demoEmail)
+    .first<{ id: string; email: string; username: string; display_name: string | null; role: string; telegram_id: string | null }>();
+
+  if (!row) {
+    const id = randomId('usr');
+    const myReferralCode = generateReferralCode();
+    const pwdHash = await hashPassword(randomId('pwd'));
+    await c.env.DB.prepare(
+      `INSERT INTO users (id, email, username, display_name, password_hash, has_custom_password, role, auth_provider, profile_completed, referral_code)
+       VALUES (?, ?, ?, 'تریدر دمو دلارینو', ?, 0, 'user', 'email', 1, ?)`
+    )
+      .bind(id, demoEmail, demoUsername, pwdHash, myReferralCode)
+      .run();
+    await ensureUserDefaults(c.env.DB, id);
+    row = {
+      id,
+      email: demoEmail,
+      username: demoUsername,
+      display_name: 'تریدر دمو دلارینو',
+      role: 'user',
+      telegram_id: null,
+    };
+  }
+
+  const isHttps = isHttpsRequest(c);
+  const token = await signSessionJwt(c.env.DB, c.env.SESSION_JWT_SECRET, {
+    id: row.id,
+    email: row.email,
+    role: row.role,
+    token_version: 1,
+  });
+  setCookie(c, 'dollarino_session', token, {
+    httpOnly: true,
+    sameSite: isHttps ? 'None' : 'Lax',
+    secure: isHttps,
+    path: '/',
+    maxAge: 60 * 60 * 24 * 7,
+  });
+
+  return c.json({
+    ok: true,
+    token,
+    user: {
+      id: row.id,
+      email: row.email,
+      username: row.username,
+      display_name: row.display_name || row.username,
+      role: row.role,
+      auth_provider: 'email',
+      profile_completed: 1,
+      email_verified: 0,
+      phone_verified: 0,
+      trust_wallet_verified: 0,
+      totp_enabled: 0,
+      telegram_id: row.telegram_id,
     },
-    403
-  );
+  });
 });
 
 authRoutes.post('/logout', async (c) => {

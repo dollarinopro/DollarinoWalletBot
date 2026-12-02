@@ -422,6 +422,24 @@ export function AuthPage({
     }
   };
 
+  const submitQuickDemo = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiFetch<{ token?: string }>('/api/auth/quick-demo', {
+        method: 'POST',
+      });
+      if (res.token) {
+        setStoredToken(res.token);
+        await onSuccess();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Quick demo error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const submitEmailRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -789,6 +807,20 @@ export function AuthPage({
             </form>
           ) : (
             <>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void submitQuickDemo()}
+                className="w-full py-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-400 text-xs font-black flex items-center justify-center gap-2 transition"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                <span>
+                  {isFa
+                    ? 'ورود فوری ۱-کلیکی به محیط کامل دمو ($10,000 سرمایه آزمایشی بدون ثبت‌نام)'
+                    : '1-Click Instant Demo Access ($10,000 Play Balance — No Signup Needed)'}
+                </span>
+              </button>
+
               <div className="grid grid-cols-2 p-1 rounded-2xl surface-soft gap-1">
                 <button
                   type="button"
