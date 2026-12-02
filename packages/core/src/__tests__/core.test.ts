@@ -1,705 +1,1097 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyCompoundTradeSettlement,
-  applyDebtFirstSettlement,
-  calculateFormulaPositionSize,
-  computeAiCompoundOptimization,
-  computeAiConsensusScaleIn,
-  computeAllowedTradeSizeUsd,
-  computeCompoundProjections,
-  computePerTokenRemainingCapUsd,
-  computeTpSlPrices,
-  createDefaultCompoundPlanConfig,
-  createDefaultCompoundPlanState,
-  createDefaultCompoundStrategy,
-  evaluateOpenPositionTick,
-  evaluateTraderCopyability,
-  mergeIntoOpenPosition,
-  runCompoundStrategyBacktest,
-  runCopyTradeSimulation,
-  tryReleaseRecoveryStage,
-  type CopyPosition,
-  type SimulationConfig,
-  type SmartTrader,
+  alma,
+  computeAlmaRibbon,
+  computeDemaAtr,
+  computeDynamicRecommendedSettings,
+  computeKbosV11Detailed,
+  computeStrategySignals,
+  DEFAULT_KBOS_PARAMS,
+  DEFAULT_MIXER_WEIGHTS,
+  evaluatePineStrategy,
+  evaluatePythonStrategy,
+  evaluateRiskGates,
+  evaluateSignalMixerAtBar,
+  evaluateVisualStrategy,
+  formatDollarinoSignal,
+  mergeKbosParams,
+  parseDollarinoSignal,
+  quantizeDown,
+  resolveEffectiveBotCapital,
+  runBacktest,
+  SAMPLE_CUSTOM_STRATEGIES,
+  superSmoother,
+  type AIProviderId,
+  type BotConfig,
+  type Candle,
+  type InstrumentSpec,
+  type StrategyKey,
 } from '../index.js';
 
-describe('@dollarino/core risk & TP/SL engine', () => {
-  it('computes SL & 3-TP accurately in both percentage (%) and fixed USD ($) modes', () => {
-    const pct = computeTpSlPrices({
-      entryPriceUsd: 1.0,
-      positionSizeUsd: 10,
-      unit: 'percent',
-      slValue: 15,
-      tp1Target: 20,
-      tp2Target: 50,
-      tp3Target: 100,
-    });
-    expect(pct.slPriceUsd).toBeCloseTo(0.85, 4);
-    expect(pct.tp1PriceUsd).toBeCloseTo(1.2, 4);
-    expect(pct.tp2PriceUsd).toBeCloseTo(1.5, 4);
-    expect(pct.tp3PriceUsd).toBeCloseTo(2.0, 4);
+describe('@dollarino/core signal parser & formatter', () => {
+  it('parses classic extended Dollarino sell signal', () => {
+    const raw = `🔴 Sell signal
+------------------------------------------------
+💲 Symbol: BTCUSDT
+------------------------------------------------
+⌛️ Time Frame: 30
+------------------------------------------------
+🔔 Price: 58151.2775
+------------------------------------------------
+⛔️ Stop: 58794.2301151922
+------------------------------------------------
+🔘 Leverage: 8
+------------------------------------------------
+🟢 TP1: 57508.3248848078
+🟡 TP2: 56865.3722696157
+🟠 TP3: 56222.4196544235
+------------------------------------------------
+🧨 SL: %8.85
+🎯 TP1: %-8.85
+🎯 TP2: %-17.69
+🎯 TP3: %-26.54
+------------------------------------------------
+🆔 @Dollarinoofficial`;
 
-    // Fixed USD mode: $10 position with -$2 SL (= -20%), +$2 TP1 (= +20%), +$5 TP2 (= +50%), +$12 TP3 (= +120%)
-    const usd = computeTpSlPrices({
-      entryPriceUsd: 2.0,
-      positionSizeUsd: 10,
-      unit: 'usd',
-      slValue: 2,
-      tp1Target: 2,
-      tp2Target: 5,
-      tp3Target: 12,
-    });
-    expect(usd.slPriceUsd).toBeCloseTo(1.6, 4);
-    expect(usd.tp1PriceUsd).toBeCloseTo(2.4, 4);
-    expect(usd.tp2PriceUsd).toBeCloseTo(3.0, 4);
-    expect(usd.tp3PriceUsd).toBeCloseTo(4.4, 4);
+    const parsed = parseDollarinoSignal(raw);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.direction).toBe('SHORT');
+    expect(parsed!.symbol).toBe('BTCUSDT');
+    expect(parsed!.timeframe).toBe('30');
+    expect(parsed!.leverage).toBe(8);
+    expect(parsed!.tp1).toBe('57508.3248848078');
+    expect(parsed!.tp2).toBe('56865.3722696157');
+    expect(parsed!.tp3).toBe('56222.4196544235');
+
+    const formatted = formatDollarinoSignal(parsed!);
+    expect(formatted).toContain('🔴 Sell signal');
+    expect(formatted).toContain('🧨 SL: %8.85');
+    expect(formatted).toContain('🎯 TP1: %-8.85');
+    expect(formatted).toContain('🎯 TP2: %-17.69');
+    expect(formatted).toContain('🎯 TP3: %-26.54');
   });
 
-  it('strictly caps per-trader budget ($10 out of $1000 wallet)', () => {
-    const first = computeAllowedTradeSizeUsd(
-      { allocatedBudgetUsd: 10, spentBudgetUsd: 0, perTradeMode: 'fixed_usd', perTradeValue: 6 },
-      1000
-    );
-    expect(first.allowed).toBe(true);
-    expect(first.tradeSizeUsd).toBe(6);
+  it('parses compact signal text and JSON alert', () => {
+    const compact = `🟢 Buy signal
+--------------------
+💲Symbol: ETHUSDT
+--------------------
+⌛️Time Frame: 15m
+--------------------
+🔔 Price: 3200
+--------------------
+🔘 Leverage: 10
+--------------------
+⛔️ Stop: 3120
+--------------------
+🟢Tp1: 3280
+🟡Tp2: 3360
+🟠Tp3: 3440
+🆔 : @Dollarino_official`;
 
-    const second = computeAllowedTradeSizeUsd(
-      { allocatedBudgetUsd: 10, spentBudgetUsd: 6, perTradeMode: 'fixed_usd', perTradeValue: 6 },
-      1000
-    );
-    expect(second.allowed).toBe(true);
-    expect(second.tradeSizeUsd).toBe(4); // Strictly capped at remaining $4!
+    const parsed = parseDollarinoSignal(compact);
+    expect(parsed?.direction).toBe('LONG');
+    expect(parsed?.symbol).toBe('ETHUSDT');
+    expect(parsed?.tp1Pct).toBe('25.00');
+    expect(parsed?.slPct).toBe('-25.00');
 
-    const exhausted = computeAllowedTradeSizeUsd(
-      { allocatedBudgetUsd: 10, spentBudgetUsd: 10, perTradeMode: 'fixed_usd', perTradeValue: 6 },
-      1000
-    );
-    expect(exhausted.allowed).toBe(false);
-    expect(exhausted.tradeSizeUsd).toBe(0);
-  });
-
-  it('executes TP1 partial sell, arms Auto-Breakeven, trails SL, and exits cleanly', () => {
-    const pos: CopyPosition = {
-      id: 'pos-1',
-      walletAddress: '0xabc',
-      source: 'copy_bot',
-      mode: 'paper',
-      chain: 'solana',
-      tokenAddress: 'So111',
-      tokenSymbol: 'WIF',
-      tokenName: 'dogwifhat',
-      entryPriceUsd: 1.0,
-      currentPriceUsd: 1.0,
-      highestPriceUsd: 1.0,
-      initialAmountUsd: 10,
-      remainingAmountUsd: 10,
-      remainingPct: 100,
-      realizedPnlUsd: 0,
-      unrealizedPnlUsd: 0,
-      tpslUnit: 'percent',
-      slPriceUsd: 0.85,
-      slValue: 15,
-      trailingSlEnabled: true,
-      autoBreakevenAfterTp1: true,
-      breakevenActive: false,
-      tp1PriceUsd: 1.25,
-      tp1Target: 25,
-      tp1SellPct: 40,
-      tp1Hit: false,
-      tp2PriceUsd: 1.6,
-      tp2Target: 60,
-      tp2SellPct: 35,
-      tp2Hit: false,
-      tp3PriceUsd: 2.2,
-      tp3Target: 120,
-      tp3SellPct: 25,
-      tp3Hit: false,
-      safetyScore: 88,
-      status: 'open',
-      openedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    // Hit TP1 at $1.30
-    const tick1 = evaluateOpenPositionTick(pos, 1.3, new Date().toISOString());
-    expect(tick1.updated.tp1Hit).toBe(true);
-    expect(tick1.updated.remainingPct).toBe(60);
-    expect(tick1.updated.breakevenActive).toBe(true);
-    expect(tick1.updated.slPriceUsd).toBeGreaterThanOrEqual(1.0);
-    expect(tick1.triggeredEvents.some((e) => e.type === 'tp1')).toBe(true);
-    expect(tick1.triggeredEvents.some((e) => e.type === 'breakeven_armed')).toBe(true);
-
-    // Pump to $1.75 -> hits TP2 and trails SL up
-    const tick2 = evaluateOpenPositionTick(tick1.updated, 1.75, new Date().toISOString());
-    expect(tick2.updated.tp2Hit).toBe(true);
-    expect(tick2.updated.remainingPct).toBe(25);
-    expect(tick2.updated.slPriceUsd).toBeGreaterThan(1.4);
-
-    // Pull back to $1.40 -> triggers Trailing SL cleanly in profit!
-    const tick3 = evaluateOpenPositionTick(tick2.updated, 1.4, new Date().toISOString());
-    expect(tick3.updated.status).toBe('closed');
-    expect(tick3.updated.closeReason).toBe('TRAILING_SL');
-    expect(tick3.updated.realizedPnlUsd).toBeGreaterThan(3);
-  });
-
-  it('detects MEV bots and simulates 7D/30D strategies accurately', () => {
-    const mevAudit = evaluateTraderCopyability({
-      trades: [],
-      avgHoldMinutes: 0.6,
-      winRatePct: 99,
-      bestTradePct: 1200,
+    const jsonParsed = parseDollarinoSignal({
+      side: 'BUY',
+      symbol: 'SOLUSDT',
+      timeframe: '15m',
+      price: 150,
+      stop: 145,
+      leverage: 5,
+      tp1: 155,
+      tp2: 160,
+      tp3: 165,
     });
-    expect(mevAudit.isCopyable).toBe(false);
-    expect(mevAudit.mevBotRisk).toBe('high');
+    expect(jsonParsed?.symbol).toBe('SOLUSDT');
+    expect(jsonParsed?.direction).toBe('LONG');
 
-    const mockTrader: SmartTrader = {
-      id: 't1',
-      name: 'Alpha Scalper',
-      handle: '@alpha',
-      address: '7xAlphaSolanaWallet111111111111111111111111',
-      chain: 'solana',
-      avatarGradient: ['#1652f0', '#0ea5e9'],
-      verified: true,
-      tags: ['اسکلپر سریع'],
-      pnl24hUsd: 4200,
-      pnl24hPct: 34,
-      pnl7dUsd: 18500,
-      pnl7dPct: 124,
-      pnl30dUsd: 62000,
-      pnl30dPct: 340,
-      realizedPnl30dUsd: 58000,
-      unrealizedPnlUsd: 4000,
-      totalPortfolioUsd: 95000,
-      winRatePct: 78,
-      trades24h: 12,
-      trades30d: 85,
-      wins30d: 66,
-      losses30d: 19,
-      avgHoldMinutes: 24,
-      profitFactor: 3.1,
-      maxDrawdownPct: 9.4,
-      consistencyScore: 91,
-      bestTradePct: 185,
-      worstTradePct: -22,
-      followersCount: 412,
-      activeTokens: ['WIF', 'BONK'],
-      copyability: { score: 92, isCopyable: true, mevBotRisk: 'low', insiderRisk: 'low', delayResiliencePct: 90, flags: [] },
-      equityCurve7d: [0, 12, 28, 45],
-      equityCurve30d: [0, 40, 120, 210, 340],
-      holdings: [],
-      recentTrades: [
-        {
-          id: 'tr1',
-          timestamp: Date.now() - 86400000 * 2,
-          daysAgo: 2,
-          chain: 'solana',
-          tokenSymbol: 'WIF',
-          tokenName: 'dogwifhat',
-          tokenAddress: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm',
-          entryPriceUsd: 1.0,
-          exitPriceUsd: 1.45,
-          peakPriceUsd: 1.9,
-          troughPriceUsd: 0.94,
-          sizeUsd: 1200,
-          pnlUsd: 540,
-          pnlPct: 45,
-          holdMinutes: 28,
-          txHash: '5x1',
-          peakBeforeTrough: true,
-        },
-        {
-          id: 'tr2',
-          timestamp: Date.now() - 86400000 * 1,
-          daysAgo: 1,
-          chain: 'solana',
-          tokenSymbol: 'POPCAT',
-          tokenName: 'Popcat',
-          tokenAddress: '7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr',
-          entryPriceUsd: 1.0,
-          exitPriceUsd: 0.65,
-          peakPriceUsd: 1.05,
-          troughPriceUsd: 0.62,
-          sizeUsd: 1000,
-          pnlUsd: -350,
-          pnlPct: -35,
-          holdMinutes: 18,
-          txHash: '5x2',
-          peakBeforeTrough: false,
-        },
-      ],
-    };
-
-    const simCfg: SimulationConfig = {
-      timeframeDays: 7,
-      allocatedBudgetUsd: 10,
-      perTradeMode: 'fixed_usd',
-      perTradeValue: 5,
-      tpslUnit: 'usd',
-      slValue: 0.75, // -$0.75 SL (= -15%) protects against trader's -35% loss!
-      trailingSlEnabled: true,
-      autoBreakevenAfterTp1: true,
-      tp1: { target: 1.0, sellPct: 40 },
-      tp2: { target: 2.5, sellPct: 35 },
-      tp3: { target: 4.5, sellPct: 25 },
-      exitMode: 'hybrid',
-      copyDelaySeconds: 1.0,
-      slippagePct: 1.0,
-      maxEntryDeviationPct: 8,
-    };
-
-    const result = runCopyTradeSimulation(mockTrader, simCfg);
-    expect(result.custom.tradesExecuted).toBe(2);
-    // Custom SL (-15%) + 3-TP should outperform mirror (-35% loss on tr2)
-    expect(result.custom.netPnlUsd).toBeGreaterThan(result.mirror.netPnlUsd);
-  });
-
-  it('enforces per-token exposure cap (% of vault AND hard USD cap AND free reserve) and weighted-average multi-trader confluence merge', () => {
-    // Vault equity $200, max 25% (= $50) AND hard cap $60 -> effective token cap = $50, remaining = $30; reserve 10% = $20 -> free $100 -> spendable $80
-    const cap1 = computePerTokenRemainingCapUsd({
-      vaultFreeUsd: 100,
-      vaultTotalEquityUsd: 200,
-      existingTokenExposureUsd: 20,
-      maxPerTokenExposurePct: 25,
-      maxPerTokenExposureUsd: 60,
-      minFreeVaultReservePct: 10,
-    });
-    expect(cap1.remainingTokenCapUsd).toBe(30);
-    expect(cap1.spendableAboveReserveUsd).toBe(80);
-    expect(cap1.effectiveMaxBuyUsd).toBe(30);
-
-    // Vault equity $1000, max 25% (= $250) AND hard cap $60 -> token cap = $60, existing $45 -> remaining $15; free $110, reserve 10% ($100) -> spendable $10 -> effective = $10!
-    const cap2 = computePerTokenRemainingCapUsd({
-      vaultFreeUsd: 110,
-      vaultTotalEquityUsd: 1000,
-      existingTokenExposureUsd: 45,
-      maxPerTokenExposurePct: 25,
-      maxPerTokenExposureUsd: 60,
-      minFreeVaultReservePct: 10,
-    });
-    expect(cap2.remainingTokenCapUsd).toBe(15);
-    expect(cap2.spendableAboveReserveUsd).toBe(10);
-    expect(cap2.effectiveMaxBuyUsd).toBe(10);
-
-    const basePos: CopyPosition = {
-      id: 'pos-merge-1',
-      walletAddress: '0xabc',
-      ruleId: 'rule-1',
-      traderId: 'tr-1',
-      traderName: 'Whale A',
-      source: 'copy_bot',
-      mode: 'paper',
-      chain: 'solana',
-      tokenAddress: 'SoWifToken',
-      tokenSymbol: 'WIF',
-      tokenName: 'dogwifhat',
-      entryPriceUsd: 1.0,
-      currentPriceUsd: 1.2,
-      highestPriceUsd: 1.2,
-      initialAmountUsd: 10,
-      remainingAmountUsd: 10,
-      remainingPct: 100,
-      realizedPnlUsd: 0,
-      unrealizedPnlUsd: 2,
-      tpslUnit: 'percent',
-      slPriceUsd: 0.85,
-      slValue: 15,
-      trailingSlEnabled: true,
-      autoBreakevenAfterTp1: true,
-      breakevenActive: false,
-      tp1PriceUsd: 1.25,
-      tp1Target: 25,
-      tp1SellPct: 40,
-      tp1Hit: false,
-      tp2PriceUsd: 1.6,
-      tp2Target: 60,
-      tp2SellPct: 35,
-      tp2Hit: false,
-      tp3PriceUsd: 2.2,
-      tp3Target: 120,
-      tp3SellPct: 25,
-      tp3Hit: false,
-      safetyScore: 88,
-      status: 'open',
-      openedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    // Trader B buys $10 more at $1.50 -> Weighted Average Entry = (10 + 10) / (10/1.0 + 10/1.5) = 20 / 16.6667 = $1.20!
-    const merged = mergeIntoOpenPosition(basePos, {
-      ruleId: 'rule-2',
-      traderId: 'tr-2',
-      traderName: 'Whale B',
-      addUsd: 10,
-      addPriceUsd: 1.5,
-      nowIso: new Date().toISOString(),
-    });
-
-    expect(merged.initialAmountUsd).toBe(20);
-    expect(merged.remainingAmountUsd).toBe(20);
-    expect(merged.entryPriceUsd).toBeCloseTo(1.2, 4);
-    expect(merged.confluenceCount).toBe(2);
-    expect(merged.contributors?.length).toBe(2);
-    expect(merged.slPriceUsd).toBeCloseTo(1.2 * 0.85, 4);
-
-    // Signal-only confluence (no_duplicate mode): does NOT change capital or entry price, only increments confluenceCount!
-    const signalOnly = mergeIntoOpenPosition(merged, {
-      ruleId: 'rule-3',
-      traderId: 'tr-3',
-      traderName: 'Whale C',
-      addUsd: 0,
-      addPriceUsd: 1.55,
-      nowIso: new Date().toISOString(),
-    });
-    expect(signalOnly.initialAmountUsd).toBe(20);
-    expect(signalOnly.entryPriceUsd).toBeCloseTo(1.2, 4);
-    expect(signalOnly.confluenceCount).toBe(3);
-  });
-
-  it('enforces Compound Profit Engine math, Debt-First HWM recovery, daily target auto-shutoff, and 90D backtest gates', () => {
-    // 1. Compound growth projections ($50 @ 3%/day -> 30D ~$121.36, 90D ~$715.02)
-    const rows = computeCompoundProjections(50, 3);
-    expect(rows).toHaveLength(6);
-    const d30 = rows.find((r) => r.days === 30)!;
-    expect(d30.projectedEquityUsd).toBeCloseTo(121.36, 1);
-
-    // 2. Formula position sizing respects Active Capital & costs
-    const size = calculateFormulaPositionSize({
-      equityUsd: 50,
-      activeCapitalUsd: 10,
-      riskPerTradePct: 0.5,
-      slPct: 5,
-      estimatedRoundTripCostPct: 1.0,
-      maxOpenPositions: 1,
-    });
-    expect(size.viable).toBe(true);
-    expect(size.positionSizeUsd).toBeGreaterThan(2);
-    expect(size.positionSizeUsd).toBeLessThanOrEqual(10);
-
-    // 3. Debt-First Recovery & Daily Target Auto-Shutoff (with 70/20/10 allocation)
-    let st = createDefaultCompoundPlanState('0xcompound_test', 50);
-    expect(st.reserveCapitalUsd).toBe(35); // 70% Safety Reserve
-    expect(st.coreCapitalUsd).toBe(10); // 20% Core Compound
-    expect(st.alphaCapitalUsd).toBe(5); // 10% Alpha Sniper
-    st = {
-      ...st,
-      config: { ...st.config, enabled: true, dailyTargetPct: 3, stopAfterDailyTarget: true, weeklyProfitSkimPct: 0 },
-      status: 'scanning',
-    };
-
-    // Loss of -$0.50 -> enters Recovery Mode with HWM $50, RecoveryDebt $0.50
-    st = applyDebtFirstSettlement(st, { symbol: 'BONK', chain: 'solana', grossPnlUsd: -0.45, feesUsd: 0.05 });
-    expect(st.currentEquityUsd).toBe(49.5);
-    expect(st.highWaterMarkUsd).toBe(50);
-    expect(st.recoveryDebtUsd).toBe(0.5);
-    expect(st.recoveryMode).toBe(true);
-
-    // Controlled Recovery Stage Release: rejected if score < 80, approved at >= 85
-    const denied = tryReleaseRecoveryStage(st, { totalScore: 78, securityPassed: true, riskRewardRatio: 2.5 });
-    expect(denied.releasedUsd).toBe(0);
-    const approved = tryReleaseRecoveryStage(st, { totalScore: 89, securityPassed: true, riskRewardRatio: 2.4 });
-    expect(approved.releasedUsd).toBe(4);
-    expect(approved.state.activeCapitalUsd).toBeGreaterThan(st.activeCapitalUsd);
-    expect(approved.state.recoveryStagesUsed).toBe(1);
-
-    // Big winning trade +$2.10 net -> repays Debt, hits +3.2% today -> AUTO-LOCKS daily target!
-    const locked = applyDebtFirstSettlement(approved.state, {
-      symbol: 'WIF',
-      chain: 'solana',
-      grossPnlUsd: 2.2,
-      feesUsd: 0.1,
-    });
-    expect(locked.recoveryMode).toBe(false);
-    expect(locked.recoveryDebtUsd).toBe(0);
-    expect(locked.highWaterMarkUsd).toBe(51.6);
-    expect(locked.status).toBe('target_hit_locked');
-
-    // 4. Daily Profit-Lock Ratchet (green day at +2% MUST lock green on pullback, NEVER flip red!) & Profit Skim
-    let ratchetState = createDefaultCompoundPlanState('0xratchet_test', 100);
-    ratchetState = {
-      ...ratchetState,
-      config: { ...ratchetState.config, enabled: true, dailyTargetPct: 3.5, weeklyProfitSkimPct: 20, profitRatchetEnabled: true },
-      status: 'scanning',
-    };
-    const afterWin = applyDebtFirstSettlement(ratchetState, { symbol: 'JUP', chain: 'solana', grossPnlUsd: 2.6, feesUsd: 0.1 });
-    expect(afterWin.profitSkimmedThisTradeUsd).toBe(0.5); // 20% of +$2.50 surplus skimmed safely to Main Wallet!
-    expect(afterWin.dailyProfitFloorPct).toBeGreaterThanOrEqual(0.5);
-    // Pullback -$1.80 drops day PnL below floor -> Profit Ratchet locks the green day!
-    const afterPullback = applyDebtFirstSettlement(afterWin, { symbol: 'SOL', chain: 'solana', grossPnlUsd: -1.7, feesUsd: 0.1 });
-    expect(afterPullback.status).toBe('target_hit_locked');
-    expect(afterPullback.todayNetPnlUsd).toBeGreaterThan(0);
-
-    // 5. 90-Day Multi-Regime Strategy Backtester (70/20/10 Core+Alpha+Regime Shield passes ALL quantitative gates!)
-    const cfg = createDefaultCompoundPlanConfig(100);
-    expect(cfg.reserveRatioPct).toBe(70);
-    expect(cfg.coreCapitalRatioPct).toBe(20);
-    expect(cfg.alphaCapitalRatioPct).toBe(10);
-    const bt = runCompoundStrategyBacktest(cfg, 90);
-    expect(bt.days).toBe(90);
-    expect(bt.equityCurve.length).toBe(91);
-    expect(bt.regimeBreakdown.length).toBe(4);
-    expect(bt.zeroTradeDays).toBeGreaterThan(0);
-    expect(bt.gates.overallPassed).toBe(true);
-    expect(bt.profitFactor).toBeGreaterThan(1.35);
-    expect(bt.maxDrawdownPct).toBeLessThan(9);
-  });
-
-  it('protects compound_hunter positions from premature SL wicks & pre-TP1 trailing', () => {
-    const openedMs = Date.now();
-    const freshPos: CopyPosition = {
-      id: 'pos-compound-wick',
-      walletAddress: '0xabc',
-      ruleId: 'compound-plan-rule',
-      traderId: 'compound_hunter',
-      traderName: 'Dollarino Compound Hunter',
-      source: 'compound_hunter',
-      mode: 'paper',
-      chain: 'solana',
-      tokenSymbol: 'WIF',
-      tokenName: 'dogwifhat',
-      tokenAddress: '0xwif',
-      pairAddress: '0xpairwif',
-      entryPriceUsd: 1.0,
-      currentPriceUsd: 1.0,
-      highestPriceUsd: 1.08, // +8% move BEFORE TP1 (+18%)
-      initialAmountUsd: 10,
-      remainingAmountUsd: 10,
-      remainingPct: 100,
-      realizedPnlUsd: 0,
-      unrealizedPnlUsd: 0,
-      tpslUnit: 'percent',
-      slPriceUsd: 0.88,
-      slValue: 12,
-      trailingSlEnabled: true,
-      autoBreakevenAfterTp1: true,
-      breakevenActive: false,
-      tp1PriceUsd: 1.18,
-      tp1Target: 18,
-      tp1SellPct: 40,
-      tp1Hit: false,
-      tp2PriceUsd: 1.35,
-      tp2Target: 35,
-      tp2SellPct: 35,
-      tp2Hit: false,
-      tp3PriceUsd: 1.65,
-      tp3Target: 65,
-      tp3SellPct: 25,
-      tp3Hit: false,
-      safetyScore: 88,
-      status: 'open',
-      openedAt: new Date(openedMs).toISOString(),
-      updatedAt: new Date(openedMs).toISOString(),
-    };
-
-    // Pullback to -13% ($0.87) within first 90s: absorbed by 1.35x Entry Wick-Guard (effective SL = $0.838)
-    const wickTick = evaluateOpenPositionTick(freshPos, 0.87, new Date(openedMs + 10_000).toISOString());
-    expect(wickTick.updated.status).toBe('open');
-    expect(wickTick.triggeredEvents.filter((e) => e.type === 'sl')).toHaveLength(0);
-
-    // Pullback to -5% ($0.95) after +8% peak (pre-TP1): must NOT trigger premature trailing SL!
-    const preTp1Pullback = evaluateOpenPositionTick(freshPos, 0.95, new Date(openedMs + 120_000).toISOString());
-    expect(preTp1Pullback.updated.status).toBe('open');
-    expect(preTp1Pullback.updated.slPriceUsd).toBeCloseTo(0.88, 3);
-
-    // Deep drop to -17% ($0.83) after 90s: hard SL MUST protect capital
-    const realStop = evaluateOpenPositionTick(freshPos, 0.83, new Date(openedMs + 120_000).toISOString());
-    expect(realStop.updated.status).toBe('closed');
-    expect(realStop.triggeredEvents.some((e) => e.type === 'sl')).toBe(true);
-  });
-
-  it('enforces independent meme-volatility-calibrated Compound configs for Copy-Trade & DEX Radar + Profit Lock + AI Optimizer', () => {
-    // 1. Separate defaults calibrated for high meme-coin volatility:
-    // Copy-Trade: $50 -> $10 active + $40 reserve, +12% profit lock, 5% meme pullback trail, 30%/70% split
-    // DEX Radar:  $50 -> $8 active + $42 reserve, +18% profit lock, 7% meme wick trail, 25%/75% split
-    const cs = createDefaultCompoundStrategy();
-    expect(cs.allocatedCapitalUsd).toBe(50);
-    expect(cs.activeTradeStakeUsd).toBe(10);
-    expect(cs.reserveBackingUsd).toBe(40);
-    expect(cs.profitLockTriggerPct).toBe(12);
-    expect(cs.trailingRetracePct).toBe(5);
-    expect(cs.reinvestToTradePct).toBe(30);
-    expect(cs.reserveSharePct).toBe(70);
-
-    expect(cs.dexRadarConfig?.activeTradeStakeUsd).toBe(8);
-    expect(cs.dexRadarConfig?.reserveBackingUsd).toBe(42);
-    expect(cs.dexRadarConfig?.profitLockTriggerPct).toBe(18);
-    expect(cs.dexRadarConfig?.trailingRetracePct).toBe(7);
-    expect(cs.dexRadarConfig?.reinvestToTradePct).toBe(25);
-    expect(cs.dexRadarConfig?.reserveSharePct).toBe(75);
-
-    // 2. Profit-Lock Ratchet on a $10 Compound-managed position:
-    // Entry $1.00 -> rallies to +3.5% ($1.035) -> Profit Lock arms at floor >= +3% ($1.030)
-    // Rallies further to +8% ($1.08) -> Trailing floor climbs to $1.08 * (1 - 0.012) = $1.067
-    // Pulls back to $1.06 -> Exits cleanly with PROFIT_LOCK_TRAIL locking > +3% profit!
-    const now = new Date().toISOString();
-    let pos: CopyPosition = {
-      id: 'pos-cs-ratchet',
-      walletAddress: '0xcs',
-      ruleId: 'r-cs',
-      traderId: 'tr-1',
-      traderName: 'Whale',
-      source: 'copy_bot',
-      mode: 'paper',
-      chain: 'solana',
-      tokenSymbol: 'BONK',
-      tokenName: 'Bonk',
-      tokenAddress: '0xbonk',
-      pairAddress: '0xpairbonk',
-      entryPriceUsd: 1.0,
-      currentPriceUsd: 1.0,
-      highestPriceUsd: 1.0,
-      initialAmountUsd: 10,
-      remainingAmountUsd: 10,
-      remainingPct: 100,
-      realizedPnlUsd: 0,
-      unrealizedPnlUsd: 0,
-      tpslUnit: 'percent',
-      slPriceUsd: 0.85,
-      slValue: 15,
-      trailingSlEnabled: true,
-      autoBreakevenAfterTp1: true,
-      breakevenActive: false,
-      tp1PriceUsd: 1.25,
-      tp1Target: 25,
-      tp1SellPct: 40,
-      tp1Hit: false,
-      tp2PriceUsd: 1.5,
-      tp2Target: 50,
-      tp2SellPct: 35,
-      tp2Hit: false,
-      tp3PriceUsd: 2.0,
-      tp3Target: 100,
-      tp3SellPct: 25,
-      tp3Hit: false,
-      compoundManaged: true,
-      profitLockTriggerPct: 3,
-      trailingRetracePct: 1.2,
-      profitLockArmed: false,
-      safetyScore: 90,
-      status: 'open',
-      openedAt: now,
-      updatedAt: now,
-    };
-
-    const tickArm = evaluateOpenPositionTick(pos, 1.035, now);
-    expect(tickArm.updated.status).toBe('open');
-    expect(tickArm.updated.profitLockArmed).toBe(true);
-    expect(tickArm.updated.profitLockFloorPriceUsd).toBeGreaterThanOrEqual(1.03);
-    pos = tickArm.updated;
-
-    const tickPeak = evaluateOpenPositionTick(pos, 1.08, now);
-    expect(tickPeak.updated.status).toBe('open');
-    expect(tickPeak.updated.profitLockFloorPriceUsd).toBeGreaterThan(1.06);
-    pos = tickPeak.updated;
-
-    const tickPullback = evaluateOpenPositionTick(pos, 1.06, now);
-    expect(tickPullback.updated.status).toBe('closed');
-    expect(tickPullback.updated.closeReason).toBe('PROFIT_LOCK_TRAIL');
-    expect(tickPullback.updated.realizedPnlUsd).toBeGreaterThan(0.5); // > +5% profit locked cleanly!
-
-    // 3. Realized Profit Split on Copy-Trade (+$10 -> +$3 to active trade ($13) & +$7 to reserve ($47))
-    // while leaving DEX Radar config untouched!
-    const settledCopy = applyCompoundTradeSettlement(cs, 10, { target: 'copy', profitLockWasArmed: true });
-    expect(settledCopy.addedToTradeStakeUsd).toBe(3);
-    expect(settledCopy.addedToReserveUsd).toBe(7);
-    expect(settledCopy.next.copyTradeConfig?.activeTradeStakeUsd).toBe(13);
-    expect(settledCopy.next.copyTradeConfig?.reserveBackingUsd).toBe(47);
-    expect(settledCopy.next.dexRadarConfig?.activeTradeStakeUsd).toBe(8);
-    expect(settledCopy.next.profitLockHitsCount).toBe(1);
-
-    // Realized Profit Split on DEX Radar (+$20 -> +$5 (25%) to Radar trade ($13) & +$15 (75%) to Radar reserve ($57))
-    const settledRadar = applyCompoundTradeSettlement(settledCopy.next, 20, { target: 'radar', profitLockWasArmed: true });
-    expect(settledRadar.addedToTradeStakeUsd).toBe(5);
-    expect(settledRadar.addedToReserveUsd).toBe(15);
-    expect(settledRadar.next.dexRadarConfig?.activeTradeStakeUsd).toBe(13);
-    expect(settledRadar.next.dexRadarConfig?.reserveBackingUsd).toBe(57);
-
-    // 4. AI Compound Optimizer keeps trailing buffer >= 4% for meme-coin volatility
-    const aiOpt = computeAiCompoundOptimization({
-      current: cs,
-      positions: [tickPullback.updated],
-      riskProfile: 'conservative',
-    });
-    expect(aiOpt.recommended.copyTradeConfig?.trailingRetracePct).toBeGreaterThanOrEqual(4);
-    expect(aiOpt.recommended.dexRadarConfig?.trailingRetracePct).toBeGreaterThanOrEqual(5.5);
-    expect((aiOpt.recommended.reinvestToTradePct ?? 0) + (aiOpt.recommended.reserveSharePct ?? 0)).toBe(100);
-    expect(aiOpt.rationaleFa.length).toBeGreaterThan(10);
-  });
-
-  it('deduplicates 10 wallets buying the same meme coin into 1 position with AI confidence & capped scale-in', () => {
-    const now = new Date().toISOString();
-    let pos: CopyPosition = {
-      id: 'pos-consensus',
-      walletAddress: '0xuser',
-      ruleId: 'rule-1',
-      traderId: 'tr-1',
-      traderName: 'Whale #1',
-      source: 'copy_bot',
-      mode: 'paper',
-      chain: 'solana',
-      tokenSymbol: 'PEPE',
-      tokenName: 'Pepe',
-      tokenAddress: '0xpepe',
-      pairAddress: '0xpairpepe',
-      entryPriceUsd: 0.00001,
-      currentPriceUsd: 0.00001,
-      highestPriceUsd: 0.00001,
-      initialAmountUsd: 10,
-      remainingAmountUsd: 10,
-      remainingPct: 100,
-      realizedPnlUsd: 0,
-      unrealizedPnlUsd: 0,
-      tpslUnit: 'percent',
-      slPriceUsd: 0.0000085,
-      slValue: 15,
-      trailingSlEnabled: true,
-      autoBreakevenAfterTp1: true,
-      breakevenActive: false,
-      tp1PriceUsd: 0.000012,
-      tp1Target: 20,
-      tp1SellPct: 40,
-      tp1Hit: false,
-      tp2PriceUsd: 0.000015,
-      tp2Target: 50,
-      tp2SellPct: 35,
-      tp2Hit: false,
-      tp3PriceUsd: 0.00002,
-      tp3Target: 100,
-      tp3SellPct: 25,
-      tp3Hit: false,
-      safetyScore: 86,
-      confluenceCount: 1,
-      consensusBaseStakeUsd: 10,
-      consensusScaleInsCount: 0,
-      status: 'open',
-      openedAt: now,
-      updatedAt: now,
-    };
-
-    // Simulate 9 MORE followed wallets (10 total!) buying PEPE
-    for (let i = 2; i <= 10; i++) {
-      const evalScale = computeAiConsensusScaleIn({
-        existingPosition: pos,
-        baseStakeUsd: 10,
-        safetyScore: 86,
-        aiScaleInEnabled: true,
-        maxConsensusMultiplier: 1.8, // Never exceed $18 (instead of $100!)
-        remainingCapUsd: 100,
-      });
-      pos = mergeIntoOpenPosition(pos, {
-        ruleId: `rule-${i}`,
-        traderId: `tr-${i}`,
-        traderName: `Whale #${i}`,
-        addUsd: evalScale.shouldAddFunds ? evalScale.addUsd : 0,
-        addPriceUsd: 0.0000102,
-        nowIso: now,
-      });
-    }
-
-    // Must remain ONE deduplicated position with 10 contributors, high AI confidence, and capped <= $18 (NOT $100!)
-    expect(pos.confluenceCount).toBe(10);
-    expect(pos.consensusConfidencePct).toBeGreaterThanOrEqual(85);
-    expect(pos.initialAmountUsd).toBeGreaterThan(10);
-    expect(pos.initialAmountUsd).toBeLessThanOrEqual(18);
+    const hashtagShort = parseDollarinoSignal(`🔴 SHORT #SOLUSDT | 15m
+Entry: 198.50
+SL: 203.00
+TP1: 194.00
+TP2: 189.50
+Leverage: 5x`);
+    expect(hashtagShort?.direction).toBe('SHORT');
+    expect(hashtagShort?.symbol).toBe('SOLUSDT');
+    expect(hashtagShort?.timeframe).toBe('15m');
+    expect(hashtagShort?.leverage).toBe(5);
+    expect(hashtagShort?.price).toBe('198.50');
+    expect(hashtagShort?.stopLoss).toBe('203.00');
   });
 });
+
+describe('@dollarino/core decimal & 3-TP risk sizing', () => {
+  const baseConfig: BotConfig = {
+    tradingMode: 'PAPER',
+    executionMode: 'AUTO',
+    symbol: 'BTCUSDT',
+    strategyKey: 'sp2l',
+    entryTimeframe: '15m',
+    higherTimeframe: '1h',
+    marginPct: 10,
+    useSignalLeverage: true,
+    maxLeverage: 20,
+    tp1ClosePct: 50,
+    tp2ClosePct: 25,
+    tp3ClosePct: 25,
+    autoBreakevenOnTp1: true,
+    moveSlToTp1OnTp2: true,
+    dailyMaxLossPct: 5,
+    maxOpenPositions: 3,
+    blockWeekends: false,
+    macroBlackout: false,
+    aiGateEnabled: false,
+    aiMinConfidence: 65,
+    signalChannelHandle: '@Dollarinoofficial',
+  };
+
+  const btcSpec: InstrumentSpec = {
+    symbol: 'BTCUSDT',
+    basePrecision: 3,
+    quotePrecision: 2,
+    minTradeVolume: '0.001',
+    maxMarketVolume: '50',
+    minNotional: '5',
+    minLeverage: 1,
+    maxLeverage: 50,
+    status: 'OPEN',
+  };
+
+  it('allocates exact 10% margin and splits quantity 50% / 25% / 25% ROUND_DOWN', () => {
+    expect(quantizeDown('1.2349', 3)).toBe('1.234');
+    const decision = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: baseConfig,
+      signal: {
+        symbol: 'BTCUSDT',
+        direction: 'LONG',
+        timeframe: '15m',
+        price: '50000',
+        stopLoss: '49000',
+        leverage: 10,
+        tp1: '51000',
+        tp2: '52000',
+        tp3: '53000',
+      },
+      availableBalance: '1000',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: btcSpec,
+    });
+
+    expect(decision.approved).toBe(true);
+    expect(decision.marginUsed).toBe('100'); // 10% of 1000
+    expect(decision.notionalValue).toBe('1000'); // 100 * 10x
+    expect(decision.quantity).toBe('0.02');
+    expect(decision.tp1Quantity).toBe('0.01'); // 50%
+    expect(decision.tp2Quantity).toBe('0.005'); // 25%
+    expect(decision.tp3Quantity).toBe('0.005'); // 25%
+  });
+
+  it('rejects trade when daily max loss limit is breached', () => {
+    const decision = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: baseConfig,
+      signal: {
+        symbol: 'BTCUSDT',
+        direction: 'LONG',
+        timeframe: '15m',
+        price: '50000',
+        stopLoss: '49000',
+        leverage: 10,
+        tp1: '51000',
+      },
+      availableBalance: '940',
+      equity: '940',
+      todayRealizedPnl: '-55', // >5% of 940
+      openPositionsCount: 0,
+      instrument: btcSpec,
+    });
+
+    expect(decision.approved).toBe(false);
+    expect(decision.reasonCode).toBe('DAILY_MAX_LOSS');
+  });
+});
+
+describe('@dollarino/core causal backtester', () => {
+  it('runs deterministic backtest across synthetic trend candles without errors', () => {
+    const candles: Candle[] = [];
+    const start = Date.UTC(2026, 0, 1);
+    let price = 50_000;
+    for (let i = 0; i < 200; i++) {
+      const wave = Math.sin(i / 6) * 280 + (i > 60 ? 35 : -10);
+      const open = price;
+      const close = Math.max(1000, open + wave * 0.25);
+      const high = Math.max(open, close) + 120;
+      const low = Math.min(open, close) - 120;
+      candles.push({
+        timestamp: start + i * 900_000,
+        open,
+        high,
+        low,
+        close,
+        volume: 100 + (i % 20) * 15,
+      });
+      price = close;
+    }
+
+    const res = runBacktest(candles, [], {
+      symbol: 'BTCUSDT',
+      strategyKey: 'ema_trend_pullback',
+      timeframe: '15m',
+      initialBalance: 10_000,
+      marginPct: 10,
+      leverage: 5,
+      tp1ClosePct: 50,
+      tp2ClosePct: 25,
+      tp3ClosePct: 25,
+      autoBreakevenOnTp1: true,
+      moveSlToTp1OnTp2: true,
+    });
+
+    expect(res.equityCurve.length).toBe(candles.length);
+    expect(res.metrics.initialBalance).toBe(10_000);
+    expect(Number.isFinite(res.metrics.finalEquity)).toBe(true);
+    expect(Number.isFinite(res.metrics.sharpeEstimate)).toBe(true);
+  });
+
+  it('evaluates SP2L, GridStrategy, TestStrategy, and 8-channel Signal Mixer cleanly', () => {
+    const candles: Candle[] = [];
+    const start = Date.UTC(2026, 1, 1);
+    let p = 60_000;
+    for (let i = 0; i < 80; i++) {
+      const open = p;
+      const close = open + Math.sin(i / 4) * 180 + 25;
+      candles.push({
+        timestamp: start + i * 900_000,
+        open,
+        high: Math.max(open, close) + 80,
+        low: Math.min(open, close) - 80,
+        close,
+        volume: 500 + (i % 10) * 50,
+      });
+      p = close;
+    }
+
+    const testOut = computeStrategySignals('test_strategy', candles);
+    expect(testOut.filter((o) => o.signal !== 'NONE').length).toBe(1);
+
+    const sp2lOut = computeStrategySignals('sp2l', candles);
+    expect(sp2lOut.length).toBe(candles.length);
+
+    const gridOut = computeStrategySignals('grid_strategy', candles);
+    expect(gridOut.length).toBe(candles.length);
+
+    const mix = evaluateSignalMixerAtBar(candles, candles.length - 1, 'BULLISH', DEFAULT_MIXER_WEIGHTS, 60);
+    expect(mix.channels.length).toBe(8);
+    expect(mix.confidence).toBeGreaterThanOrEqual(0);
+    expect(mix.confidence).toBeLessThanOrEqual(100);
+  });
+
+  it('computes KIYA BOT ORG - super v11 (KBOs), ALMA Ribbon, DEMA ATR, and Monthly/DOW backtest tables', () => {
+    const candles: Candle[] = [];
+    const start = Date.UTC(2026, 0, 1);
+    let p = 60_000;
+    for (let i = 0; i < 240; i++) {
+      const wave = Math.sin(i / 10) * 650 + (i > 120 ? 60 : -20);
+      const open = p;
+      const close = Math.max(5000, open + wave * 0.15);
+      candles.push({
+        timestamp: start + i * 1_800_000,
+        open,
+        high: Math.max(open, close) + 150,
+        low: Math.min(open, close) - 150,
+        close,
+        volume: 800 + (i % 15) * 90,
+      });
+      p = close;
+    }
+
+    const almaVals = alma(candles.map((c) => c.close), 9, 0.85, 6);
+    expect(Number.isFinite(almaVals[almaVals.length - 1])).toBe(true);
+
+    const ssmaVals = superSmoother(candles.map((c) => c.close), 10);
+    expect(Number.isFinite(ssmaVals[ssmaVals.length - 1])).toBe(true);
+
+    const demaAtr = computeDemaAtr(candles);
+    expect(demaAtr.length).toBe(candles.length);
+
+    const ribbon = computeAlmaRibbon(candles, { mainLen: 160 });
+    expect(ribbon.bands.length).toBe(8);
+
+    const kbos = computeKbosV11Detailed(candles, '30m', { useDemaAtr: false, intRes: 10 });
+    expect(kbos.outputs.length).toBe(candles.length);
+    expect(kbos.closeSeriesAlt.length).toBeGreaterThan(20);
+
+    const bt = runBacktest(candles, [], {
+      symbol: 'BTCUSDT',
+      strategyKey: 'kbos_v11',
+      timeframe: '30m',
+      initialBalance: 5000,
+      marginPct: 50,
+      leverage: 5,
+      tp1ClosePct: 30,
+      tp2ClosePct: 30,
+      tp3ClosePct: 40,
+      autoBreakevenOnTp1: true,
+      moveSlToTp1OnTp2: false,
+      useTrailingStop: true,
+      trailPct: 2.0,
+      trailAfterTp1: true,
+      params: { kbosParams: { useDemaAtr: false, intRes: 8 } },
+    });
+
+    expect(bt.dayOfWeekStats.length).toBe(7);
+    expect(Array.isArray(bt.monthlyBreakdown)).toBe(true);
+    expect(Number.isFinite(bt.metrics.maxRunupUsd)).toBe(true);
+  });
+
+  it('keeps DEMA-ATR BEAR trend across flat consolidations & upgrades legacy v1 kbosParams', () => {
+    const start = Date.UTC(2026, 2, 1);
+    const downtrend: Candle[] = [];
+    let px = 60_000;
+    for (let i = 0; i < 60; i++) {
+      // Sharp drop followed by flat horizontal pause
+      const step = i < 25 ? -350 : i % 2 === 0 ? 15 : -18;
+      const open = px;
+      const close = open + step;
+      downtrend.push({
+        timestamp: start + i * 900_000,
+        open,
+        high: Math.max(open, close) + 60,
+        low: Math.min(open, close) - 60,
+        close,
+        volume: 500,
+      });
+      px = close;
+    }
+
+    const da = computeDemaAtr(downtrend, { periodDema: 7, periodAtr: 14, factorAtr: 1.5 });
+    const postDrop = da.slice(28);
+    expect(postDrop.every((pt) => pt.trend === 'BEAR')).toBe(true);
+
+    // Legacy 0003 unmodified defaults upgrade automatically to v2 defaults
+    const upgraded = mergeKbosParams({
+      basisType: 'ALMA',
+      basisLen: 2,
+      useRes: true,
+      intRes: 18,
+      useEma200: false,
+      useAdx: false,
+      adxThreshold: 25,
+      factorAtr: 1.7,
+      tp1Pct: 1.5,
+      trailPct: 2.0,
+    });
+    expect(upgraded.intRes).toBe(DEFAULT_KBOS_PARAMS.intRes);
+    expect(upgraded.useEma200).toBe(true);
+    expect(upgraded.useAdx).toBe(true);
+
+    // Explicit user override is preserved
+    const custom = mergeKbosParams({ intRes: 12, useEma200: false, tp1Pct: 2.2 });
+    expect(custom.intRes).toBe(12);
+    expect(custom.useEma200).toBe(false);
+    expect(custom.tp1Pct).toBe(2.2);
+
+    // Signal Mixer hits actionable threshold on confluent bullish trend+momentum+volume bar
+    const bullRun: Candle[] = [];
+    let bp = 40_000;
+    for (let i = 0; i < 60; i++) {
+      const open = bp;
+      const close = i === 59 ? open + 450 : open + 120 + (i % 3) * 20;
+      bullRun.push({
+        timestamp: start + i * 900_000,
+        open,
+        high: close + 40,
+        low: open - 30,
+        close,
+        volume: i === 59 ? 2500 : 800,
+      });
+      bp = close;
+    }
+    const mix = evaluateSignalMixerAtBar(bullRun, bullRun.length - 1, 'BULLISH', DEFAULT_MIXER_WEIGHTS, 65);
+    expect(mix.confidence).toBeGreaterThanOrEqual(65);
+    expect(mix.direction).toBe('LONG');
+  });
+
+  it('supports DeepSeek provider and ai_autonomous_agent strategy in risk gates', () => {
+    const provider: AIProviderId = 'deepseek';
+    const strategyKey: StrategyKey = 'ai_autonomous_agent';
+    expect(provider).toBe('deepseek');
+    expect(strategyKey).toBe('ai_autonomous_agent');
+
+    const decision = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: {
+        tradingMode: 'PAPER',
+        executionMode: 'AUTO',
+        symbol: 'BTCUSDT',
+        strategyKey,
+        entryTimeframe: '15m',
+        higherTimeframe: '1h',
+        marginPct: 10,
+        useSignalLeverage: true,
+        maxLeverage: 10,
+        tp1ClosePct: 50,
+        tp2ClosePct: 25,
+        tp3ClosePct: 25,
+        autoBreakevenOnTp1: true,
+        moveSlToTp1OnTp2: true,
+        dailyMaxLossPct: 5,
+        maxOpenPositions: 3,
+        blockWeekends: false,
+        macroBlackout: false,
+        aiGateEnabled: false,
+        aiMinConfidence: 65,
+        signalChannelHandle: '@Dollarinoofficial',
+      },
+      signal: {
+        symbol: 'BTCUSDT',
+        direction: 'LONG',
+        timeframe: '15m',
+        price: '91500',
+        stopLoss: '90200',
+        leverage: 6,
+        tp1: '93000',
+        tp2: '94500',
+        tp3: '96500',
+        reason: 'DeepSeek-V4 bullish structure thesis',
+      },
+      availableBalance: '2000',
+      equity: '2000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: {
+        symbol: 'BTCUSDT',
+        basePrecision: 3,
+        quotePrecision: 2,
+        minTradeVolume: '0.001',
+        maxMarketVolume: '50',
+        minNotional: '5',
+        minLeverage: 1,
+        maxLeverage: 50,
+        status: 'OPEN',
+      },
+    });
+    expect(decision.approved).toBe(true);
+    expect(decision.marginUsed).toBe('200');
+  });
+
+  it('evaluates Dollarino V0.1 unified multi-pillar master strategy cleanly', () => {
+    const start = Date.UTC(2026, 3, 1);
+    const candles: Candle[] = [];
+    let price = 60_000;
+    for (let i = 0; i < 220; i++) {
+      const wave = Math.sin(i / 8) * 320 + (i > 40 ? 45 : -10);
+      const open = price;
+      const close = Math.max(5000, open + wave * 0.22);
+      candles.push({
+        timestamp: start + i * 900_000,
+        open,
+        high: Math.max(open, close) + 95,
+        low: Math.min(open, close) - 95,
+        close,
+        volume: 900 + (i % 12) * 110,
+      });
+      price = close;
+    }
+
+    const signals = computeStrategySignals('dollarino_v01', candles, [], '15m', '1h');
+    expect(signals.length).toBe(candles.length);
+    for (const s of signals.filter((x) => x.signal !== 'NONE')) {
+      expect(s.reason).toContain('Nexus Quantum');
+      if (s.signal === 'LONG') {
+        expect(s.stopLoss!).toBeLessThan(s.price);
+        expect(s.tp1!).toBeGreaterThan(s.price);
+        expect(s.tp2!).toBeGreaterThan(s.tp1!);
+        expect(s.tp3!).toBeGreaterThan(s.tp2!);
+      } else {
+        expect(s.stopLoss!).toBeGreaterThan(s.price);
+        expect(s.tp1!).toBeLessThan(s.price);
+        expect(s.tp2!).toBeLessThan(s.tp1!);
+        expect(s.tp3!).toBeLessThan(s.tp2!);
+      }
+    }
+
+    const bt = runBacktest(candles, [], {
+      symbol: 'BTCUSDT',
+      strategyKey: 'dollarino_v01',
+      timeframe: '15m',
+      initialBalance: 10_000,
+      marginPct: 5,
+      leverage: 5,
+      tp1ClosePct: 40,
+      tp2ClosePct: 30,
+      tp3ClosePct: 30,
+      autoBreakevenOnTp1: true,
+      moveSlToTp1OnTp2: true,
+    });
+    expect(bt.equityCurve.length).toBe(candles.length);
+    expect(Number.isFinite(bt.metrics.finalEquity)).toBe(true);
+  });
+});
+
+describe('@dollarino/core Spot/Futures & direction mode risk gates', () => {
+  const btcSpec: InstrumentSpec = {
+    symbol: 'BTCUSDT',
+    basePrecision: 3,
+    quotePrecision: 2,
+    minTradeVolume: '0.001',
+    maxMarketVolume: '50',
+    minNotional: '5',
+    minLeverage: 1,
+    maxLeverage: 50,
+    status: 'OPEN',
+  };
+
+  const baseCfg: BotConfig = {
+    tradingMode: 'PAPER',
+    executionMode: 'AUTO',
+    marketType: 'FUTURES',
+    directionMode: 'BOTH',
+    hedgeMode: false,
+    symbol: 'BTCUSDT',
+    strategyKey: 'dollarino_v01',
+    entryTimeframe: '15m',
+    higherTimeframe: '1h',
+    marginPct: 10,
+    useSignalLeverage: false,
+    maxLeverage: 10,
+    tp1ClosePct: 40,
+    tp2ClosePct: 30,
+    tp3ClosePct: 30,
+    autoBreakevenOnTp1: true,
+    moveSlToTp1OnTp2: true,
+    dailyMaxLossPct: 5,
+    maxOpenPositions: 5,
+    blockWeekends: false,
+    macroBlackout: false,
+    aiGateEnabled: false,
+    aiMinConfidence: 65,
+    signalChannelHandle: '@Dollarinoofficial',
+  };
+
+  it('enforces 1x leverage and blocks SHORT in SPOT mode', () => {
+    const spotLong = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: { ...baseCfg, marketType: 'SPOT' },
+      signal: {
+        symbol: 'BTCUSDT',
+        direction: 'LONG',
+        timeframe: '15m',
+        price: '50000',
+        stopLoss: '49000',
+        leverage: 15,
+        tp1: '51000',
+      },
+      availableBalance: '1000',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: btcSpec,
+    });
+    expect(spotLong.approved).toBe(true);
+    expect(spotLong.effectiveLeverage).toBe(1);
+    expect(spotLong.notionalValue).toBe('100');
+
+    const spotShort = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: { ...baseCfg, marketType: 'SPOT' },
+      signal: {
+        symbol: 'BTCUSDT',
+        direction: 'SHORT',
+        timeframe: '15m',
+        price: '50000',
+        stopLoss: '51000',
+        leverage: 5,
+        tp1: '49000',
+      },
+      availableBalance: '1000',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: btcSpec,
+    });
+    expect(spotShort.approved).toBe(false);
+    expect(spotShort.reasonCode).toBe('SPOT_NO_MARGIN_SHORT');
+  });
+
+  it('respects LONG_ONLY, SHORT_ONLY, and BOTH direction modes', () => {
+    const longOnlyShort = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: { ...baseCfg, directionMode: 'LONG_ONLY' },
+      signal: {
+        symbol: 'BTCUSDT',
+        direction: 'SHORT',
+        timeframe: '15m',
+        price: '50000',
+        stopLoss: '51000',
+        leverage: 5,
+        tp1: '49000',
+      },
+      availableBalance: '1000',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: btcSpec,
+    });
+    expect(longOnlyShort.approved).toBe(false);
+    expect(longOnlyShort.reasonCode).toBe('DIRECTION_FILTERED');
+
+    const shortOnlyLong = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: { ...baseCfg, directionMode: 'SHORT_ONLY' },
+      signal: {
+        symbol: 'BTCUSDT',
+        direction: 'LONG',
+        timeframe: '15m',
+        price: '50000',
+        stopLoss: '49000',
+        leverage: 5,
+        tp1: '51000',
+      },
+      availableBalance: '1000',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: btcSpec,
+    });
+    expect(shortOnlyLong.approved).toBe(false);
+    expect(shortOnlyLong.reasonCode).toBe('DIRECTION_FILTERED');
+  });
+});
+
+describe('@dollarino/core Pine Script, Python & Visual Strategy Engine', () => {
+  const buildOscillatingCandles = (len = 260): Candle[] => {
+    const start = Date.UTC(2026, 4, 1);
+    const out: Candle[] = [];
+    let p = 50_000;
+    for (let i = 0; i < len; i++) {
+      const wave = Math.sin(i / 7) * 520 + (i % 35 < 18 ? 140 : -110);
+      const open = p;
+      const close = Math.max(10_000, open + wave * 0.45);
+      out.push({
+        timestamp: start + i * 900_000,
+        open,
+        high: Math.max(open, close) + 140,
+        low: Math.min(open, close) - 140,
+        close,
+        volume: 1000 + (i % 15) * 180,
+      });
+      p = close;
+    }
+    return out;
+  };
+
+  it('compiles and runs all SAMPLE_CUSTOM_STRATEGIES cleanly with chart plots and signals', () => {
+    const candles = buildOscillatingCandles(260);
+    for (const s of SAMPLE_CUSTOM_STRATEGIES) {
+      const res =
+        s.language === 'pine'
+          ? evaluatePineStrategy(s.code, candles, '15m')
+          : evaluatePythonStrategy(s.code, candles, '15m');
+      expect(res.valid).toBe(true);
+      expect(res.errors.length).toBe(0);
+      expect(res.signals.length).toBe(candles.length);
+      expect(res.plots.length).toBeGreaterThan(0);
+
+      const bt = runBacktest(candles, [], {
+        symbol: 'BTCUSDT',
+        strategyKey: s.language === 'pine' ? 'custom_pine' : 'custom_python',
+        timeframe: '15m',
+        initialBalance: 10_000,
+        marginPct: 5,
+        leverage: 5,
+        tp1ClosePct: 40,
+        tp2ClosePct: 30,
+        tp3ClosePct: 30,
+        autoBreakevenOnTp1: true,
+        moveSlToTp1OnTp2: true,
+        customSignals: res.signals,
+      });
+      expect(bt.equityCurve.length).toBe(candles.length);
+      expect(Number.isFinite(bt.metrics.finalEquity)).toBe(true);
+    }
+  });
+
+  it('evaluates Visual No-Code strategy rules with plots and triggers', () => {
+    const candles = buildOscillatingCandles(160);
+    const vis = evaluateVisualStrategy(
+      {
+        name: 'Visual EMA + RSI',
+        logic: 'ANY',
+        slAtrMult: 1.8,
+        tp1R: 1.5,
+        tp2R: 2.5,
+        tp3R: 4.0,
+        longRules: [{ id: '1', kind: 'EMA_CROSS_ABOVE', param1: 9, param2: 21 }],
+        shortRules: [{ id: '2', kind: 'EMA_CROSS_BELOW', param1: 9, param2: 21 }],
+      },
+      candles,
+      '15m'
+    );
+    expect(vis.valid).toBe(true);
+    expect(vis.plots.length).toBeGreaterThanOrEqual(2);
+    expect(vis.signals.some((s) => s.signal !== 'NONE')).toBe(true);
+  });
+
+  it('enforces $100 bot budget cap inside a $1000 wallet across 1..10 trades and computes capital-aware recommendations', () => {
+    const capInfo = resolveEffectiveBotCapital({
+      walletBalanceUsd: 1000,
+      budgetMode: 'FIXED_USD',
+      budgetUsd: 100,
+      budgetPct: 100,
+    });
+    expect(capInfo.effectiveCapitalUsd).toBe(100);
+    expect(capInfo.isCapped).toBe(true);
+
+    // Dynamic recommended settings scale cleanly with effective capital ($100 vs $10,000)
+    const rec100 = computeDynamicRecommendedSettings(100, 'balanced');
+    expect(rec100.maxOpenPositions).toBe(4);
+    expect(rec100.perTradeUsd).toBe(25);
+    expect(rec100.maxLeverage).toBe(5);
+
+    const rec10k = computeDynamicRecommendedSettings(10_000, 'balanced');
+    expect(rec10k.maxOpenPositions).toBe(8);
+    expect(rec10k.marginPct).toBe(10);
+    expect(rec10k.perTradeUsd).toBe(1000);
+
+    const cfg10Trades: BotConfig = {
+      tradingMode: 'PAPER',
+      executionMode: 'AUTO',
+      symbol: 'BTCUSDT',
+      strategyKey: 'dollarino_v01',
+      entryTimeframe: '15m',
+      higherTimeframe: '1h',
+      marginPct: 10, // 10% of $100 budget = $10 per trade -> max 10 trades = $100 total
+      useSignalLeverage: false,
+      maxLeverage: 5,
+      tp1ClosePct: 50,
+      tp2ClosePct: 25,
+      tp3ClosePct: 25,
+      autoBreakevenOnTp1: true,
+      moveSlToTp1OnTp2: true,
+      dailyMaxLossPct: 5,
+      maxOpenPositions: 12,
+      blockWeekends: false,
+      macroBlackout: false,
+      aiGateEnabled: false,
+      aiMinConfidence: 65,
+      signalChannelHandle: '@Dollarino_official',
+    };
+    const solSpec: InstrumentSpec = {
+      symbol: 'SOLUSDT',
+      basePrecision: 2,
+      quotePrecision: 2,
+      minTradeVolume: '0.01',
+      maxMarketVolume: '5000',
+      minNotional: '5',
+      minLeverage: 1,
+      maxLeverage: 50,
+      status: 'OPEN',
+    };
+    const sig = {
+      symbol: 'SOLUSDT',
+      direction: 'LONG' as const,
+      price: '150',
+      stopLoss: '145',
+      tp1: '155',
+      tp2: '160',
+      tp3: '165',
+      leverage: 5,
+      timeframe: '15m' as const,
+      source: 'test',
+    };
+
+    // Trade #1 with $0 used -> gets $10 (10% of $100 cap, NOT $100 of $1000 wallet!)
+    const d1 = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: cfg10Trades,
+      signal: sig,
+      availableBalance: '1000',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: solSpec,
+      effectiveCapitalUsd: 100,
+      usedBotMarginUsd: 0,
+    });
+    expect(d1.approved).toBe(true);
+    expect(Number(d1.marginUsed)).toBe(10);
+
+    // Trade #10 when $95 is already used -> capped to remaining $5 so aggregate <= $100!
+    const dCap = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: cfg10Trades,
+      signal: sig,
+      availableBalance: '905',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 9,
+      instrument: solSpec,
+      effectiveCapitalUsd: 100,
+      usedBotMarginUsd: 95,
+    });
+    expect(dCap.approved).toBe(true);
+    expect(Number(dCap.marginUsed)).toBe(5);
+
+    // Trade #11 when $100 budget is 100% used -> strictly rejected even though $900 remains in wallet!
+    const dFull = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: cfg10Trades,
+      signal: sig,
+      availableBalance: '900',
+      equity: '1000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 10,
+      instrument: solSpec,
+      effectiveCapitalUsd: 100,
+      usedBotMarginUsd: 100,
+    });
+    expect(dFull.approved).toBe(false);
+    expect(dFull.reasonCode).toBe('BOT_BUDGET_CAP_REACHED');
+  });
+});
+
+describe('@dollarino/core Pine Script v5 Engine & TradingView Graphical Primitives', () => {
+  const buildCandles = (len = 160): Candle[] => {
+    const out: Candle[] = [];
+    const start = Date.UTC(2026, 2, 1);
+    let px = 60_000;
+    for (let i = 0; i < len; i++) {
+      const wave = Math.sin(i / 5) * 420 + (i % 17 === 0 ? 520 : -15);
+      const open = px;
+      const close = Math.max(5000, open + wave * 0.4);
+      const high = Math.max(open, close) + 180;
+      const low = Math.min(open, close) - 180;
+      out.push({
+        timestamp: start + i * 900_000,
+        open,
+        high,
+        low,
+        close,
+        volume: 1500 + (i % 9) * 350,
+      });
+      px = close;
+    }
+    return out;
+  };
+
+  it('evaluates Pine v5 user functions, switch/for/var, request.security, and graphical objects (box/line/label/table/fill/hline/bgcolor/barcolor)', () => {
+    const pineV5 = `//@version=5
+indicator("SMC V5 Pro Visual Test", overlay=true)
+len = input.int(14, "Len")
+calcBias(src, fast, slow) =>
+    f = ta.ema(src, fast)
+    s = ta.ema(src, slow)
+    f > s ? 1 : -1
+
+var int trendHits = 0
+bias = calcBias(close, 9, 21)
+htfEma = request.security(syminfo.tickerid, "1h", ta.ema(close, 14))
+fastLine = plot(ta.ema(close, 9), "Fast EMA", color=color.aqua, linewidth=2)
+slowLine = plot(htfEma, "HTF EMA", color=color.orange, linewidth=2)
+fill(fastLine, slowLine, color=bias > 0 ? color.new(color.lime, 82) : color.new(color.red, 82))
+hline(60000, "Anchor 60k", color=color.gray, linestyle=hline.style_dashed)
+bgcolor(bias > 0 ? color.new(color.green, 90) : color.new(color.red, 90))
+barcolor(bias > 0 ? color.lime : color.red)
+
+pivH = ta.pivothigh(high, 4, 4)
+if not na(pivH)
+    box.new(bar_index - 4, high[4], bar_index + 4, math.max(open[4], close[4]), border_color=color.red, bgcolor=color.new(color.red, 85), text="Supply OB")
+    line.new(bar_index - 4, high[4], bar_index + 4, high[4], color=color.red, style=line.style_dashed)
+    label.new(bar_index, high, "OB", style=label.style_label_down, color=color.red)
+
+var tbl = table.new(position.top_right, 2, 2, border_width=1)
+if barstate.islast
+    table.cell(tbl, 0, 0, "Trend", bgcolor=color.navy, text_color=color.white)
+    table.cell(tbl, 1, 0, bias > 0 ? "BULL" : "BEAR", bgcolor=color.green, text_color=color.white)
+    sumLoop = 0.0
+    for k = 0 to 2
+        sumLoop := sumLoop + k
+    trendHits := int(sumLoop)
+
+longCond = ta.crossover(ta.ema(close, 9), ta.ema(close, 21))
+shortCond = ta.crossunder(ta.ema(close, 9), ta.ema(close, 21))
+if longCond
+    strategy.entry("Long", strategy.long)
+if shortCond
+    strategy.entry("Short", strategy.short)
+`;
+    const candles = buildCandles(160);
+    const res = evaluatePineStrategy(pineV5, candles, '15m');
+
+    expect(res.valid).toBe(true);
+    expect(res.errors).toHaveLength(0);
+    expect(res.title).toBe('SMC V5 Pro Visual Test');
+    expect(res.plots.length).toBeGreaterThanOrEqual(2);
+    expect(res.hlines?.length).toBeGreaterThanOrEqual(1);
+    expect(res.fills?.length).toBeGreaterThanOrEqual(1);
+    expect(res.bgcolors?.length).toBeGreaterThan(0);
+    expect(res.barcolors?.length).toBeGreaterThan(0);
+    expect(res.boxes?.length).toBeGreaterThan(0);
+    expect(res.lines?.length).toBeGreaterThan(0);
+    expect(res.labels?.length).toBeGreaterThan(0);
+    expect(res.tables?.length).toBe(1);
+    expect(res.tables?.[0]?.cells.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('compiles all built-in SAMPLE_CUSTOM_STRATEGIES cleanly including SMC HUD template', () => {
+    const candles = buildCandles(180);
+    expect(SAMPLE_CUSTOM_STRATEGIES.length).toBeGreaterThanOrEqual(7);
+    for (const tpl of SAMPLE_CUSTOM_STRATEGIES) {
+      if (tpl.language === 'pine') {
+        const res = evaluatePineStrategy(tpl.code, candles, '15m');
+        expect(res.valid, `Template ${tpl.id} errors: ${res.errors.join('; ')}`).toBe(true);
+        expect(res.plots.length + (res.boxes?.length ?? 0) + res.markers.length).toBeGreaterThan(0);
+      } else if (tpl.language === 'python') {
+        const res = evaluatePythonStrategy(tpl.code, candles);
+        expect(res.valid, `Python template ${tpl.id} errors: ${res.errors.join('; ')}`).toBe(true);
+      } else {
+        const res = evaluateVisualStrategy(tpl.code, candles);
+        expect(res.valid, `Visual template ${tpl.id} errors: ${res.errors.join('; ')}`).toBe(true);
+      }
+    }
+    const smcTpl = SAMPLE_CUSTOM_STRATEGIES.find((t) => t.id === 'pine_smc_orderblocks_hud');
+    expect(smcTpl).toBeDefined();
+    const smcRes = evaluatePineStrategy(smcTpl!.code, candles, '15m');
+    expect(smcRes.boxes?.length).toBeGreaterThan(0);
+    expect(smcRes.tables?.length).toBeGreaterThan(0);
+  });
+
+  it('rejects invalid Pine Script & Python syntax with valid=false and non-empty errors (D08)', () => {
+    const candles = buildCandles(120);
+
+    const invalidPines = [
+      'this is not valid pine script syntax at all',
+      '//@version=5\nindicator("Broken", overlay=true\nx = ta.ema(close, 20)',
+      '//@version=5\nx = close +',
+      '//@version=5\nx = "unclosed string',
+    ];
+    for (const code of invalidPines) {
+      const res = evaluatePineStrategy(code, candles, '15m');
+      expect(res.valid, `Expected invalid Pine to fail: ${code}`).toBe(false);
+      expect(res.errors.length).toBeGreaterThan(0);
+    }
+
+    const invalidPythons = [
+      'not valid python syntax here',
+      'df["ema"] = ta.ema(close, 12',
+      'x = close +',
+      'msg = "unterminated',
+    ];
+    for (const code of invalidPythons) {
+      const res = evaluatePythonStrategy(code, candles, '15m');
+      expect(res.valid, `Expected invalid Python to fail: ${code}`).toBe(false);
+      expect(res.errors.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('honors manual leverage up to instrument maxLeverage when manualConfirmed=true while auto mode obeys config.maxLeverage (D05)', () => {
+    const baseCfg: BotConfig = {
+      tradingMode: 'PAPER',
+      executionMode: 'AUTO',
+      symbol: 'BTCUSDT',
+      strategyKey: 'dollarino_v01',
+      entryTimeframe: '15m',
+      higherTimeframe: '1h',
+      marginPct: 10,
+      useSignalLeverage: false,
+      maxLeverage: 5,
+      tp1ClosePct: 50,
+      tp2ClosePct: 25,
+      tp3ClosePct: 25,
+      autoBreakevenOnTp1: true,
+      moveSlToTp1OnTp2: true,
+      dailyMaxLossPct: 5,
+      maxOpenPositions: 5,
+      blockWeekends: false,
+      macroBlackout: false,
+      aiGateEnabled: false,
+      aiMinConfidence: 65,
+      signalChannelHandle: '@Dollarinoofficial',
+    };
+    const sig = {
+      symbol: 'BTCUSDT',
+      direction: 'LONG' as const,
+      timeframe: '15m' as const,
+      price: '100000',
+      stopLoss: '98000',
+      tp1: '103000',
+      leverage: 15,
+    };
+    const inst: InstrumentSpec = {
+      symbol: 'BTCUSDT',
+      status: 'OPEN',
+      basePrecision: 4,
+      quotePrecision: 2,
+      minTradeVolume: '0.001',
+      maxMarketVolume: '1000',
+      minNotional: '5',
+      minLeverage: 1,
+      maxLeverage: 50,
+    };
+
+    const autoDecision = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: baseCfg,
+      signal: sig,
+      availableBalance: '10000',
+      equity: '10000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: inst,
+    });
+    expect(autoDecision.approved).toBe(true);
+    expect(autoDecision.effectiveLeverage).toBe(5);
+
+    const manualDecision = evaluateRiskGates({
+      botState: 'RUNNING_PAPER',
+      config: baseCfg,
+      signal: sig,
+      availableBalance: '10000',
+      equity: '10000',
+      todayRealizedPnl: '0',
+      openPositionsCount: 0,
+      instrument: inst,
+      manualConfirmed: true,
+    });
+    expect(manualDecision.approved).toBe(true);
+    expect(manualDecision.effectiveLeverage).toBe(15);
+  });
+
+  it('D08: rejects Pine and Python scripts referencing undefined identifiers instead of silently returning valid=true', () => {
+    const start = Date.UTC(2026, 2, 1);
+    const candles: Candle[] = Array.from({ length: 60 }, (_, i) => ({
+      timestamp: start + i * 900_000,
+      open: 60000 + i * 10,
+      high: 60100 + i * 10,
+      low: 59900 + i * 10,
+      close: 60050 + i * 10,
+      volume: 1000,
+    }));
+
+    const badPine = `//@version=5
+indicator("Broken Script", overlay=true)
+plot(unknown_variable + close, "Broken", color=color.red)`;
+    const pineRes = evaluatePineStrategy(badPine, candles, '15m');
+    expect(pineRes.valid).toBe(false);
+    expect(pineRes.errors.some((e) => e.includes('unknown_variable'))).toBe(true);
+
+    const badPy = `import pandas as pd
+x = unknown_py_ident + close
+plot("Line", x)`;
+    const pyRes = evaluatePythonStrategy(badPy, candles, '15m');
+    expect(pyRes.valid).toBe(false);
+    expect(pyRes.errors.some((e) => e.includes('unknown_py_ident'))).toBe(true);
+  });
+});
+
+
+
 

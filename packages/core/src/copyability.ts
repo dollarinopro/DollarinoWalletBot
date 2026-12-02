@@ -1,5 +1,5 @@
-import type { CopyabilityAudit, TraderHistoricalTrade } from './types.js';
-import { round2 } from './risk-engine.js';
+import type { CopyabilityAudit, TraderHistoricalTrade } from './wallet-types.js';
+import { round2 } from './wallet-risk-engine.js';
 
 /**
  * Scores how reliably a human/bot can copy a wallet with 0.5–2s execution delay.

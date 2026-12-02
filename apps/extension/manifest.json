@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Dollarino V11.7.2 — ترید هوشمند و حالت ساده",
+  "short_name": "Dollarino",
+  "version": "12.0.0",
+  "version_name": "12.0.0",
+  "description": "اکستنشن کروم/اج/فایرفاکس دلارینو V11.7.2 — حالت ساده کامل، ثبت‌نام و ورود، ۵ موتور همزمان، تراز ۵ بخش، رادار DEX و اسنایپر و Trust Wallet.",
+  "icons": {
+    "16": "icons/icon-192.png",
+    "48": "icons/icon-192.png",
+    "128": "icons/icon-512.png"
+  },
+  "action": {
+    "default_title": "باز کردن حالت ساده دلارینو V11.7.2",
+    "default_icon": {
+      "16": "icons/icon-192.png",
+      "48": "icons/icon-192.png",
+      "128": "icons/icon-512.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "permissions": ["storage", "alarms", "sidePanel"],
+  "host_permissions": ["https://*/*", "http://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

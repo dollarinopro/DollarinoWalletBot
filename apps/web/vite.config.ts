@@ -7,10 +7,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/')) {
+          if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/scheduler/')) {
             return 'react-vendor';
           }
           if (id.includes('/node_modules/lucide-react/')) return 'icons-vendor';
+          if (id.includes('/node_modules/lightweight-charts/')) return 'charts-vendor';
+          if (id.includes('/node_modules/@noble/') || id.includes('/node_modules/qrcode/')) return 'crypto-vendor';
           return undefined;
         },
       },

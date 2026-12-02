@@ -1,11 +1,11 @@
-import { round2 } from './risk-engine.js';
+import { round2 } from './wallet-risk-engine.js';
 import type {
   CompoundBacktestResult,
   CompoundPlanConfig,
   CompoundPlanState,
   CompoundProjectionRow,
   MarketRegime,
-} from './types.js';
+} from './wallet-types.js';
 
 export function getUtcDateKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);

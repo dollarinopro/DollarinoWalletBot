@@ -1,30 +1,11 @@
-import { useId, useState } from 'react';
-import type { ChainId } from '@dollarino/core';
-import { CHAIN_META } from '../lib/format';
-import { ChainLogo } from './BrandLogos';
-
-export function ChainBadge({ chain }: { chain: ChainId }) {
-  const meta = CHAIN_META[chain] || CHAIN_META.bsc;
-  return (
-    <span
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border"
-      style={{
-        backgroundColor: meta.bg,
-        borderColor: `${meta.color}44`,
-        color: 'var(--text)',
-      }}
-    >
-      <ChainLogo chain={chain} size={13} />
-      <span>{meta.short}</span>
-    </span>
-  );
-}
+import { useEffect, useId, useState } from 'react';
 
 interface Props {
   symbol: string;
   size?: number;
   className?: string;
   imageUrl?: string | null;
+  showPair?: boolean;
 }
 
 const PALETTE: Record<string, string> = {
@@ -34,33 +15,77 @@ const PALETTE: Record<string, string> = {
   BNB: '#F3BA2F',
   XRP: '#00A2FF',
   DOGE: '#C2A633',
+  ADA: '#0033AD',
+  AVAX: '#E84142',
   TON: '#0098EA',
+  DOT: '#E6007A',
+  LINK: '#2A5ADA',
   TRX: '#FF060A',
   USDT: '#26A17B',
   USDC: '#2775CA',
   SUI: '#4DA2FF',
   PEPE: '#479F53',
   ARB: '#28A0F0',
-  BASE: '#0052FF',
-  BRETT: '#1D4ED8',
-  TOSHI: '#0369A1',
-  WIF: '#9A5B32',
-  BONK: '#B45309',
-  WOJAK: '#1D4ED8',
-  FLOKI: '#A16207',
-  CAKE: '#0E7490',
-  DEGEN: '#6D28D9',
-  AERO: '#0047D4',
+  OP: '#FF0420',
+  ZEC: '#F4B728',
+  HYPE: '#4CE6B0',
+  LTC: '#345D9D',
+  UNI: '#FF007A',
+  SHIB: '#FFA409',
+  NEAR: '#00EC97',
+  APT: '#1AD1A5',
+  ATOM: '#2E3148',
+  INJ: '#00B2FF',
+  WIF: '#B97E56',
+  BONK: '#F59E0B',
+  TRUMP: '#D97706',
+  XAU: '#EAB308',
+  PAXG: '#EAB308',
+  GOLD: '#EAB308',
+  NVDA: '#76B900',
+  SOXL: '#2563EB',
+  SOXS: '#E11D48',
+  TSLA: '#CC0000',
+  AAPL: '#374151',
 };
 
-function normalizeBase(raw: string): string {
-  const clean = (raw || 'COIN').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (clean.endsWith('USDT') && clean.length > 4) return clean.slice(0, -4);
-  if (clean.endsWith('USDC') && clean.length > 4) return clean.slice(0, -4);
-  return clean || 'COIN';
+const STOCK_AND_COMMODITY_SET = new Set([
+  'XAU', 'XAUT', 'PAXG', 'GOLD', 'XAG', 'SILVER', 'WTI', 'USOIL', 'CL',
+  'NVDA', 'TSLA', 'AAPL', 'MSFT', 'AMZN', 'GOOG', 'GOOGL', 'META', 'NFLX', 'AMD',
+  'SOXL', 'SOXS', 'SPY', 'QQQ', 'TQQQ', 'SQQQ', 'COIN', 'MSTR',
+  'SPCX', 'ANTHROPIC', 'KORU', 'INTC', 'MU', 'MUU', 'MU2', 'SKHY', 'SKHYNIX', 'SNDK',
+  'STRC', 'SAMSUNG', 'SMH', 'LRCX', 'CRCL', 'NBIS', 'PLTR', 'HOOD', 'ARM', 'AVGO', 'ORCL',
+  'EUR', 'JPY', 'GBP', 'AUD', 'CAD', 'CHF',
+]);
+
+const KNOWN_GOOD_ICONS = new Map<string, string>();
+const KNOWN_FAILED_BASES = new Set<string>();
+
+function extractParts(raw: string): { base: string; quote: string } {
+  let clean = (raw || '').trim().toUpperCase().replace(/[^A-Z0-9/_-]/g, '');
+  if (clean.includes('/')) {
+    const [b, q] = clean.split('/');
+    return { base: (b || 'COIN').replace(/^\d+/, ''), quote: q || 'USDT' };
+  }
+  if (clean.includes('_')) {
+    const [b, q] = clean.split('_');
+    return { base: (b || 'COIN').replace(/^\d+/, ''), quote: q || 'USDT' };
+  }
+  if (clean.includes('-')) {
+    const [b, q] = clean.split('-');
+    return { base: (b || 'COIN').replace(/^\d+/, ''), quote: q || 'USDT' };
+  }
+  const quotes = ['USDT', 'USDC', 'USD', 'BTC', 'ETH'];
+  for (const q of quotes) {
+    if (clean.length > q.length && clean.endsWith(q)) {
+      clean = clean.slice(0, -q.length);
+      return { base: clean.replace(/^1000+/, '') || clean, quote: q };
+    }
+  }
+  return { base: (clean || 'COIN').replace(/^1000+/, '') || 'COIN', quote: 'USDT' };
 }
 
-function renderInlineSvg(base: string, size: number, uid: string) {
+function renderInlineBrandSvg(base: string, size: number, uid = '0') {
   switch (base) {
     case 'BTC':
       return (
@@ -85,7 +110,7 @@ function renderInlineSvg(base: string, size: number, uid: string) {
         </svg>
       );
     case 'SOL': {
-      const solId = `sol_ic_${uid}`;
+      const solId = `sol_grad_${uid}`;
       return (
         <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
           <defs>
@@ -107,6 +132,20 @@ function renderInlineSvg(base: string, size: number, uid: string) {
           <path fill="#FFF" d="M12.1 14.3L16 10.4l3.9 3.9 2.3-2.3L16 5.9 9.8 12l2.3 2.3zm-6.2 1.7l2.3-2.3 2.3 2.3-2.3 2.3-2.3-2.3zm6.2 1.7L16 21.6l3.9-3.9 2.3 2.3L16 26.1 9.8 20l2.3-2.3zm9.4-1.7l2.3-2.3 2.3 2.3-2.3 2.3-2.3-2.3zM16 13.7L18.3 16 16 18.3 13.7 16 16 13.7z" />
         </svg>
       );
+    case 'TON':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#0098EA" />
+          <path fill="#FFF" d="M21.8 9.2H10.2c-2.1 0-3.4 2.3-2.3 4.1l7.1 11.4c.5.8 1.6.8 2.1 0l7.1-11.4c1.1-1.8-.2-4.1-2.4-4.1zm-6.7 11.9l-4.9-8.3c-.2-.4.1-.9.5-.9h4.4v9.2zm6.7-8.3l-4.9 8.3v-9.2h4.4c.4 0 .7.5.5.9z" />
+        </svg>
+      );
+    case 'XRP':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#111827" />
+          <path fill="#FFF" d="M22.7 8h2.6l-5.7 5.6a5.1 5.1 0 0 1-7.2 0L6.7 8h2.6l4.4 4.3a3.2 3.2 0 0 0 4.6 0L22.7 8zm-13.4 16H6.7l5.7-5.6a5.1 5.1 0 0 1 7.2 0L25.3 24h-2.6l-4.4-4.3a3.2 3.2 0 0 0-4.6 0L9.3 24z" />
+        </svg>
+      );
     case 'USDT':
       return (
         <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
@@ -122,11 +161,25 @@ function renderInlineSvg(base: string, size: number, uid: string) {
           <path fill="#FFF" d="M16.8 21.8v1.6h-1.6v-1.6c-1.8-.3-3-1.4-3.1-3h1.8c.1.9.7 1.5 1.8 1.5 1.1 0 1.8-.6 1.8-1.4 0-.7-.5-1.1-1.7-1.4l-1.1-.3c-1.7-.4-2.6-1.3-2.6-2.7 0-1.5 1.1-2.6 2.9-2.9v-1.6h1.6v1.6c1.6.3 2.7 1.3 2.8 2.8h-1.8c-.1-.8-.6-1.3-1.6-1.3-1 0-1.6.5-1.6 1.3 0 .7.5 1 1.5 1.3l1.1.3c1.9.5 2.8 1.4 2.8 2.8 0 1.6-1.1 2.7-3 3z" />
         </svg>
       );
-    case 'TON':
+    case 'TRX':
       return (
         <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
-          <circle cx="16" cy="16" r="16" fill="#0098EA" />
-          <path fill="#FFF" d="M21.8 9.2H10.2c-2.1 0-3.4 2.3-2.3 4.1l7.1 11.4c.5.8 1.6.8 2.1 0l7.1-11.4c1.1-1.8-.2-4.1-2.4-4.1zm-6.7 11.9l-4.9-8.3c-.2-.4.1-.9.5-.9h4.4v9.2zm6.7-8.3l-4.9 8.3v-9.2h4.4c.4 0 .7.5.5.9z" />
+          <circle cx="16" cy="16" r="16" fill="#EF0027" />
+          <path fill="#FFF" d="M8.5 9.2l14.7 2.5-7.4 12.6-7.3-15.1zm2.2 1.8l4.9 10.2 5.1-8.6-10-1.6z" />
+        </svg>
+      );
+    case 'LINK':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#2A5ADA" />
+          <path fill="#FFF" d="M16 6l-8.5 4.9v10.2L16 26l8.5-4.9V10.9L16 6zm5.3 13.2L16 22.3l-5.3-3.1v-6.4L16 9.7l5.3 3.1v6.4z" />
+        </svg>
+      );
+    case 'AVAX':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#E84142" />
+          <path fill="#FFF" d="M20.2 21.6h3.6c.7 0 1-.5.7-1.1l-7.8-13.6c-.3-.6-1-.6-1.3 0L7.5 20.5c-.3.6 0 1.1.7 1.1h3.5c.4 0 .8-.2 1-.6l3.3-5.8 3.2 5.8c.2.4.6.6 1 .6z" />
         </svg>
       );
     case 'DOGE':
@@ -136,84 +189,230 @@ function renderInlineSvg(base: string, size: number, uid: string) {
           <path fill="#FFF" d="M12.2 9.5h4.2c4.1 0 6.8 2.5 6.8 6.5s-2.7 6.5-6.8 6.5h-4.2v-5.3H10v-2.2h2.2V9.5zm2.8 2.4v3.1h2.4v2.2H15v2.9h1.4c2.4 0 3.9-1.5 3.9-4.1s-1.5-4.1-3.9-4.1H15z" />
         </svg>
       );
-    case 'ARB':
+    case 'ADA':
       return (
         <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
-          <circle cx="16" cy="16" r="16" fill="#1C2C4C" />
-          <path fill="#28A0F0" d="M17.2 8.2 24.5 21l-2.7 1.6-6.2-10.7 1.6-3.7Z" />
-          <path fill="#FFF" d="M14.4 8.2 7.5 20.6l2.5 1.5 4.4-7.9 3.6 7.9 2.5-1.4-6.1-12.5Z" />
+          <circle cx="16" cy="16" r="16" fill="#0033AD" />
+          <circle cx="16" cy="16" r="2.6" fill="#FFF" />
+          <circle cx="16" cy="8.5" r="1.4" fill="#FFF" />
+          <circle cx="16" cy="23.5" r="1.4" fill="#FFF" />
+          <circle cx="9.5" cy="12.2" r="1.4" fill="#FFF" />
+          <circle cx="22.5" cy="12.2" r="1.4" fill="#FFF" />
+          <circle cx="9.5" cy="19.8" r="1.4" fill="#FFF" />
+          <circle cx="22.5" cy="19.8" r="1.4" fill="#FFF" />
         </svg>
       );
-    case 'PEPE':
+    case 'DOT':
       return (
         <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
-          <circle cx="16" cy="16" r="16" fill="#3D9948" />
-          <circle cx="12" cy="13" r="3" fill="#FFF" />
-          <circle cx="20" cy="13" r="3" fill="#FFF" />
-          <circle cx="12.5" cy="13" r="1.4" fill="#111827" />
-          <circle cx="20.5" cy="13" r="1.4" fill="#111827" />
-          <path d="M9.5 20.5c3.5 2.2 9.5 2.2 13 0" stroke="#B91C1C" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          <circle cx="16" cy="16" r="16" fill="#E6007A" />
+          <ellipse cx="16" cy="9" rx="3.2" ry="1.9" fill="#FFF" />
+          <ellipse cx="16" cy="23" rx="3.2" ry="1.9" fill="#FFF" />
+          <ellipse cx="9.8" cy="12.5" rx="3.2" ry="1.9" transform="rotate(-60 9.8 12.5)" fill="#FFF" />
+          <ellipse cx="22.2" cy="19.5" rx="3.2" ry="1.9" transform="rotate(-60 22.2 19.5)" fill="#FFF" />
+          <ellipse cx="9.8" cy="19.5" rx="3.2" ry="1.9" transform="rotate(60 9.8 19.5)" fill="#FFF" />
+          <ellipse cx="22.2" cy="12.5" rx="3.2" ry="1.9" transform="rotate(60 22.2 12.5)" fill="#FFF" />
         </svg>
       );
+    case 'SUI':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#3B82F6" />
+          <path fill="#FFF" d="M16 6.8c2.6 3.7 6 7.5 6 11.4a6 6 0 1 1-12 0c0-3.9 3.4-7.7 6-11.4zm-3.2 11.4c0 1.9 1.4 3.4 3.2 3.4 1.3 0 2.4-.7 2.9-1.8-.8.2-1.8 0-2.5-.6-.8-.7-1.1-1.9-.6-3.1l.4-.9c-1.8 1-3.4 2.1-3.4 3z" />
+        </svg>
+      );
+    case 'ZEC':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#F4B728" />
+          <path fill="#111827" d="M14.7 6.5h2.6v2.7h4.3v2.3l-6.7 8.8h6.8v2.7h-4.4v2.6h-2.6v-2.6h-4.4v-2.3l6.8-8.8h-6.7V9.2h4.3V6.5z" />
+        </svg>
+      );
+    case 'HYPE':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#0B1917" />
+          <path fill="#4CE6B0" d="M9.5 11.5c2.2-2.6 5.2-1.3 6.5 1.1 1.3-2.4 4.3-3.7 6.5-1.1 2.1 2.5 1.8 6.6-.4 9-2.2 2.4-5.2 1.2-6.1-1.1-.9 2.3-3.9 3.5-6.1 1.1-2.2-2.4-2.5-6.5-.4-9z" />
+        </svg>
+      );
+    case 'XAU':
+    case 'XAUT':
+    case 'PAXG':
+    case 'GOLD': {
+      const goldId = `gold_bar_${uid}`;
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <defs>
+            <linearGradient id={goldId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FDE68A" />
+              <stop offset="55%" stopColor="#EAB308" />
+              <stop offset="100%" stopColor="#B45309" />
+            </linearGradient>
+          </defs>
+          <circle cx="16" cy="16" r="16" fill="#1C1917" />
+          <path fill={`url(#${goldId})`} d="M9.5 19.5l3-7h7l3 7h-13zm3.8-5l-1.5 3.4h8.4l-1.5-3.4h-5.4z" />
+          <path fill="#FEF08A" d="M12.8 11.5l1.2-2.5h4l1.2 2.5h-6.4z" />
+        </svg>
+      );
+    }
+    case 'NVDA':
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill="#76B900" />
+          <path fill="#FFF" d="M15.2 11.1c2.8 0 5.3 1.7 6.3 4.3-.9 2.5-3.3 4.2-6.1 4.2-2.1 0-4-1.1-5.1-2.9 1.2-1.8 2.8-2.9 4.9-2.9 1.3 0 2.5.7 3.2 1.8-.5.9-1.4 1.5-2.5 1.5-1.2 0-2.1-.8-2.3-1.9h-1.8c.2 2 1.9 3.6 4.1 3.6 2 0 3.7-1.2 4.4-3.1-.9-1.9-2.9-3.1-5.1-3.1-2.7 0-5.1 1.6-6.2 4.1 1.3 2.8 4.1 4.6 7.3 4.6 3.7 0 6.8-2.3 8.1-5.8-1.3-3.5-4.5-5.8-8.3-5.8-2.9 0-5.6 1.4-7.2 3.7l1.5 1c1.3-1.8 3.4-2.8 5.8-2.8z" />
+        </svg>
+      );
+    case 'SOXL':
+    case 'SOXS':
+    case 'TSLA':
+    case 'AAPL':
+    case 'SPY':
+    case 'QQQ':
+    case 'AMD':
+    case 'COIN':
+    case 'MSTR':
+    case 'SPCX':
+    case 'ANTHROPIC':
+    case 'KORU':
+    case 'INTC':
+    case 'MU':
+    case 'MUU':
+    case 'SKHY':
+    case 'SKHYNIX':
+    case 'SNDK':
+    case 'STRC':
+    case 'SAMSUNG':
+    case 'SMH':
+    case 'LRCX':
+    case 'CRCL':
+    case 'NBIS':
+    case 'CL': {
+      const bg = PALETTE[base] || '#1D4ED8';
+      return (
+        <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0">
+          <circle cx="16" cy="16" r="16" fill={bg} />
+          <rect x="7" y="8" width="18" height="16" rx="4" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.45)" strokeWidth="1.2" />
+          <path fill="none" stroke="#FFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M10 19l4-4 3 2.5 5-5.5" />
+          <circle cx="22" cy="12" r="1.6" fill="#FFF" />
+        </svg>
+      );
+    }
     default:
       return null;
   }
 }
 
-export function CoinIcon({ symbol, size = 32, className = '', imageUrl }: Props) {
+export function CoinIcon({ symbol, size = 28, className = '', imageUrl, showPair = false }: Props) {
   const uid = useId().replace(/:/g, '');
-  const [imgFailed, setImgFailed] = useState(false);
-  const base = normalizeBase(symbol);
-  const inlineSvg = renderInlineSvg(base, size, uid);
+  const { base, quote } = extractParts(symbol);
+  const inlineSvg = renderInlineBrandSvg(base, size, uid);
 
-  if (imageUrl && imageUrl.startsWith('http') && !imgFailed) {
-    return (
-      <img
-        src={imageUrl}
-        alt={base}
-        width={size}
-        height={size}
-        referrerPolicy="no-referrer"
-        onError={() => setImgFailed(true)}
-        className={`rounded-full object-cover shrink-0 ring-1 ring-white/20 bg-slate-800 ${className}`}
-        style={{ width: size, height: size }}
-      />
+  const lower = base.toLowerCase();
+  const sources: string[] = [];
+  if (imageUrl && imageUrl.startsWith('http')) sources.push(imageUrl);
+  if (!STOCK_AND_COMMODITY_SET.has(base)) {
+    sources.push(
+      `https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/${lower}.svg`,
+      `https://assets.coincap.io/assets/icons/${lower}@2x.png`
     );
   }
 
-  if (inlineSvg) {
-    return (
-      <div
-        className={`relative rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden shadow-sm ring-1 ring-white/15 ${className}`}
-        style={{ width: size, height: size }}
-        aria-label={base}
-      >
-        {inlineSvg}
-      </div>
-    );
-  }
+  const cacheKey = imageUrl ? `${base}:${imageUrl}` : base;
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(() => KNOWN_GOOD_ICONS.get(cacheKey) ?? null);
 
-  const hash = base.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
-  const fallbackPalette = ['#1652F0', '#0369A1', '#047857', '#6D28D9', '#B45309', '#BE185D'];
-  const bg = PALETTE[base] || fallbackPalette[hash % fallbackPalette.length];
+  useEffect(() => {
+    if (inlineSvg || STOCK_AND_COMMODITY_SET.has(base)) {
+      setResolvedUrl(null);
+      return;
+    }
+    const cached = KNOWN_GOOD_ICONS.get(cacheKey);
+    if (cached) {
+      setResolvedUrl(cached);
+      return;
+    }
+    if (KNOWN_FAILED_BASES.has(cacheKey) || sources.length === 0) {
+      setResolvedUrl(null);
+      return;
+    }
+    let cancelled = false;
+    setResolvedUrl(null);
+    const tryLoad = (idx: number) => {
+      if (cancelled) return;
+      if (idx >= sources.length) {
+        KNOWN_FAILED_BASES.add(cacheKey);
+        return;
+      }
+      const url = sources[idx]!;
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        if (cancelled) return;
+        if (img.naturalWidth > 0) {
+          KNOWN_GOOD_ICONS.set(cacheKey, url);
+          setResolvedUrl(url);
+        } else {
+          tryLoad(idx + 1);
+        }
+      };
+      img.onerror = () => {
+        if (!cancelled) tryLoad(idx + 1);
+      };
+      img.src = url;
+    };
+    tryLoad(0);
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, base, inlineSvg]);
 
-  return (
+  const bg = PALETTE[base] ?? '#3B82F6';
+
+  const primaryBadge = (
     <div
-      className={`relative rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden shadow-sm ring-1 ring-white/20 ${className}`}
-      style={{
-        width: size,
-        height: size,
-        background: `linear-gradient(135deg, ${bg}, #0b1b48)`,
-      }}
+      className={`relative rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden shadow-sm ring-1 ring-white/15 ${className}`}
+      style={{ width: size, height: size, background: inlineSvg ? 'transparent' : resolvedUrl ? 'rgba(255,255,255,0.06)' : bg }}
       aria-label={base}
       title={base}
     >
-      <span
-        className="font-black text-white select-none leading-none tracking-tight"
-        style={{ fontSize: Math.max(9, Math.round(size * (base.length >= 4 ? 0.27 : 0.34))) }}
+      {inlineSvg ? (
+        inlineSvg
+      ) : resolvedUrl ? (
+        <img
+          src={resolvedUrl}
+          alt={base}
+          width={size}
+          height={size}
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover rounded-full"
+        />
+      ) : (
+        <span
+          className="font-display font-black text-white select-none leading-none tracking-tight"
+          style={{ fontSize: Math.max(8, Math.round(size * (base.length >= 4 ? 0.28 : 0.34))) }}
+        >
+          {base.slice(0, 4)}
+        </span>
+      )}
+    </div>
+  );
+
+  if (!showPair || !quote || quote === base) {
+    return primaryBadge;
+  }
+
+  const qSize = Math.max(12, Math.round(size * 0.56));
+  const quoteSvg = renderInlineBrandSvg(quote, qSize, `${uid}q`);
+  return (
+    <div className="relative inline-flex items-center shrink-0" style={{ width: size + Math.round(qSize * 0.45), height: size }}>
+      {primaryBadge}
+      <div
+        className="rounded-full overflow-hidden ring-2 ring-[var(--panel)] -ms-2 z-10 inline-flex items-center justify-center"
+        style={{ width: qSize, height: qSize, background: PALETTE[quote] || '#26A17B' }}
       >
-        {base.slice(0, 4)}
-      </span>
+        {quoteSvg || (
+          <span className="text-[7px] font-black text-white">{quote.slice(0, 2)}</span>
+        )}
+      </div>
     </div>
   );
 }

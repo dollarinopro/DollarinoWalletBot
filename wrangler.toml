@@ -1,4 +1,4 @@
-name = "dollarino-wallet-copy"
+name = "dollarino-worker"
 main = "apps/worker/src/index.ts"
 compatibility_date = "2025-07-18"
 compatibility_flags = ["nodejs_compat"]
@@ -9,32 +9,30 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 
 [vars]
-APP_NAME = "Dollarino Wallet"
-PUBLIC_WEB_URL = "https://dollarino-wallet.pages.dev"
-DEFAULT_CHAIN = "solana"
-EXECUTION_TICK_SECONDS = "30"
+OWNER_TELEGRAM_ID = "944021185"
+DEFAULT_SIGNAL_CHANNEL = "@Dollarino_official"
+PUBLIC_WEB_URL = "https://dollarino.pages.dev"
+ALLOW_LIVE_TRADING = "true"
+HILINKUP_BASE_URL = "https://api.hilinkup.com/v1"
+HILINKUP_MODEL = "baidu/deepseek-v4.1-flash-1017"
 
-# Set sensitive secrets via Cloudflare Dashboard / Wrangler CLI (never commit secrets here):
-#   npx wrangler secret put OWNER_TELEGRAM_ID      # Numeric Telegram ID of the platform owner (e.g. 123456789)
-#   npx wrangler secret put VAULT_ENCRYPTION_SECRET
-#   npx wrangler secret put TELEGRAM_BOT_TOKEN     # Optional override for platform settings
-
-# Create with: npx wrangler d1 create dollarino-wallet-db
 [[d1_databases]]
 binding = "DB"
-database_name = "dollarino-wallet-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_name = "dollarino-db"
+database_id = "07559f56-4cc0-4009-b6f5-4c6c5123db9c"
 migrations_dir = "migrations"
 
-# Durable Object for 24/7 autonomous copy-trade loop & sub-minute SL / TP1-TP2-TP3 execution
+[[durable_objects.bindings]]
+name = "TRADING_BOT_DO"
+class_name = "TradingBotCoordinator"
+
 [[durable_objects.bindings]]
 name = "COPY_BOT_DO"
 class_name = "CopyBotCoordinator"
 
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["CopyBotCoordinator"]
+new_sqlite_classes = ["TradingBotCoordinator", "CopyBotCoordinator"]
 
-# Backup Cron trigger to guarantee the 24/7 Durable Object heartbeat never stops
 [triggers]
 crons = ["*/5 * * * *"]

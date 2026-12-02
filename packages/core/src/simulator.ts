@@ -1,4 +1,4 @@
-import { computeTpSlPrices, normalizeTpSellPcts, round2 } from './risk-engine.js';
+import { computeTpSlPrices, normalizeTpSellPcts, round2 } from './wallet-risk-engine.js';
 import type {
   SimulatedTradeResult,
   SimulationComparisonResult,
@@ -6,7 +6,7 @@ import type {
   SimulationStrategySummary,
   SmartTrader,
   TraderHistoricalTrade,
-} from './types.js';
+} from './wallet-types.js';
 
 /**
  * High-precision 7-Day & 30-Day Copy-Trade Strategy Simulator.
@@ -83,7 +83,7 @@ export function runCopyTradeSimulation(trader: SmartTrader, config: SimulationCo
   const chainGasRoundTripUsd = trader.chain === 'solana' || trader.chain === 'base' ? 0.04 : 0.35;
 
   for (let i = 0; i < windowTrades.length; i++) {
-    const t = windowTrades[i];
+    const t = windowTrades[i]!;
     const mSize = resolveTradeSize(mirrorBalance, initialBudget, config);
     const cSize = resolveTradeSize(customBalance, initialBudget, config);
 
@@ -425,7 +425,7 @@ function simulateCustomExitPath(params: {
   ];
 
   for (let idx = 0; idx < tps.length; idx++) {
-    const tp = tps[idx];
+    const tp = tps[idx]!;
     if (remainingPct <= 0.01) break;
     if (trade.peakPriceUsd >= tp.price) {
       const sellSlice = idx === 2 ? remainingPct : Math.min(remainingPct, tp.sellPct);

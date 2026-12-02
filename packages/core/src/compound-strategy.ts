@@ -1,11 +1,11 @@
-import { round2 } from './risk-engine.js';
+import { round2 } from './wallet-risk-engine.js';
 import type {
   AiCompoundRiskProfile,
   CompoundEngineConfig,
   CompoundStrategyState,
   CopyPosition,
   RadarBotSettings,
-} from './types.js';
+} from './wallet-types.js';
 
 /**
  * Meme-Coin Volatility-Calibrated Defaults for Copy-Trade:

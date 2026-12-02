@@ -1,4 +1,4 @@
-import { wma as kiyaWma } from './quant-indicators.js';
+import { wma as kiyaWma } from './kiya-bot.js';
 import type { Candle, CustomIndicatorDefinition } from './types.js';
 
 export function sma(values: number[], period: number): number[] {

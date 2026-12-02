@@ -1,2516 +1,1693 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Shield } from 'lucide-react';
-import type {
-  AiCompoundRiskProfile,
-  AiGuardianReport,
-  BotEvent,
-  CopyPosition,
-  CopyRule,
-  DexMemeToken,
-  ExecutionMode,
-  SimulationConfig,
-  SmartTrader,
-  SuspiciousTraderRecord,
-  VaultId,
-  WalletGuardrails,
-  WalletSessionState,
-} from '@dollarino/core';
-import type { Lang } from './i18n';
-import { t } from './i18n';
-import { ApiError, api, getStoredWalletAddress, isDemoWalletAddress, setAuthToken, setStoredWalletAddress } from './lib/api';
-import { platformApi, type AuthUserProfile } from './lib/platformApi';
-import { sendSiteNotification } from './lib/notifications';
-import { mapChainIdHexToChain, subscribeEvmWalletEvents } from './lib/web3';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  isRealPersonalWallet,
-  loadPersonalWallets,
-  removePersonalWallet,
-  savePersonalWallets,
-  upsertPersonalWallet,
-  type SavedPersonalWallet,
-} from './lib/walletBook';
-import { AppShell, type NavTab } from './components/AppShell';
-import { CommandPalette } from './components/CommandPalette';
-import { CurrencyCalculatorModal } from './components/CurrencyCalculatorModal';
-import type { LiveTickerItem } from './components/LiveTickerBar';
-import { TomanProvider } from './components/TomanContext';
-import { WalletConnectModal } from './components/WalletConnectModal';
-import { KillSwitchModal } from './components/KillSwitchModal';
-import { StrategyDrawer } from './components/StrategyDrawer';
-import { QuickScalpModal } from './components/QuickScalpModal';
-import { EditPositionTpSlModal } from './components/EditPositionTpSlModal';
-import { SmartBundleModal } from './components/SmartBundleModal';
-import { LiveChartModal, type LiveChartToken } from './components/LiveChartModal';
-import { AlertsDrawer, type PriceAlertRule } from './components/AlertsDrawer';
-import { ToastHost, type ToastItem } from './components/ToastHost';
-import { FloatingAiOrb } from './components/FloatingAiOrb';
-import { AiAnalyzeModal, type AiAnalyzeRequest } from './components/AiAnalyzeModal';
-import { ProfitCardVerifyModal } from './components/ProfitCardVerifyModal';
-import { VaultTransferModal, type VaultModalMode } from './components/VaultTransferModal';
-import { SubscriptionModal } from './components/SubscriptionModal';
-import { AccountSecurityCard } from './components/AccountSecurityCard';
-import { BotConsentAndEngineModal, type SelectedBotEngines } from './components/BotConsentAndEngineModal';
-import { WalletHomePage } from './pages/WalletHomePage';
-import { TradersPage } from './pages/TradersPage';
-import { MemeRadarPage } from './pages/MemeRadarPage';
-import type { SettingsSectionId } from './pages/SettingsPage';
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Info,
+  LogIn,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Wrench,
+  X,
+} from 'lucide-react';
+import type { LookId } from './components/AppearanceModal';
+import { AppInlineTabLoader, AppSplashLoader } from './components/AppSplashLoader';
+import { FloatingAiChat } from './components/FloatingAiChat';
+import { FloatingToastHost } from './components/FloatingToastHost';
+import { Layout, type UiMode } from './components/Layout';
+import { LiveVerificationModal } from './components/LiveVerificationModal';
+import { QuickLauncherModal } from './components/QuickWidgetsBar';
+import type { ExchangeMarket } from './components/SymbolPickerModal';
+import { apiFetch, ApiError, setStoredToken } from './lib/api';
+import { setLiveUsdtIrt } from './lib/format';
+import type { Lang } from './lib/i18n';
+import { restoreTerminalSessionState } from './lib/multichart-state';
+import { pushFloatingToast } from './lib/toast';
+import { APP_VERSION } from './lib/version';
+import { getTelegramWebApp, initTelegramMiniApp, isInsideTelegramMiniApp } from './lib/telegram';
+import {
+  getNativeBridge,
+  isAndroidNativeApp,
+  registerAndroidDeviceWithBackend,
+  startAndroidForegroundNotificationLoop,
+  syncNativeAuthSession,
+  triggerNativeHaptic,
+} from './lib/mobile-bridge';
+import {
+  connectAndPersistAllTrustWallets,
+  isMobileWalletPlatform,
+  launchTrustWalletUrl,
+  requestTrustWalletDappHandoff,
+  type TrustWalletDappHandoff,
+} from './lib/trustwallet';
+import type { AuthUserInfo, DashboardPayload, NavTab, SiteMaintenanceInfo, UserPopupMessage } from './lib/types';
 
-const LandingPage = lazy(() =>
-  import('./pages/LandingPage').then((m) => ({ default: m.LandingPage }))
-);
-const AuthPage = lazy(() =>
-  import('./pages/AuthPage').then((m) => ({ default: m.AuthPage }))
-);
-const AdminPage = lazy(() =>
-  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
-);
-
-const TraderDetailPage = lazy(() =>
-  import('./pages/TraderDetailPage').then((m) => ({ default: m.TraderDetailPage }))
-);
-const SecurityShieldPage = lazy(() =>
-  import('./pages/SecurityShieldPage').then((m) => ({ default: m.SecurityShieldPage }))
-);
-const AiCoworkerPage = lazy(() =>
-  import('./pages/AiCoworkerPage').then((m) => ({ default: m.AiCoworkerPage }))
-);
-const SettingsPage = lazy(() =>
-  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
-);
-const PublicVerifyPage = lazy(() =>
-  import('./pages/PublicVerifyPage').then((m) => ({ default: m.PublicVerifyPage }))
-);
-const QuantTerminalPage = lazy(() =>
-  import('./pages/QuantTerminalPage').then((m) => ({ default: m.QuantTerminalPage }))
+const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })));
+const LandingPage = lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
+const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
+const CompleteProfileGate = lazy(() => import('./components/CompleteProfileGate').then((m) => ({ default: m.CompleteProfileGate })));
+const AdminSecuritySetupGate = lazy(() => import('./components/AdminSecuritySetupGate').then((m) => ({ default: m.AdminSecuritySetupGate })));
+const OnboardingAcademyModal = lazy(() => import('./components/OnboardingAcademyModal').then((m) => ({ default: m.OnboardingAcademyModal })));
+const PwaInstallModal = lazy(() => import('./components/PwaInstallModal').then((m) => ({ default: m.PwaInstallModal })));
+const SupportModal = lazy(() => import('./components/SupportModal').then((m) => ({ default: m.SupportModal })));
+const TrustWalletDirectModal = lazy(() => import('./components/TrustWalletDirectModal').then((m) => ({ default: m.TrustWalletDirectModal })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const AiChatPage = lazy(() => import('./pages/AiChatPage').then((m) => ({ default: m.AiChatPage })));
+const CopyConnectPage = lazy(() => import('./pages/CopyConnectPage').then((m) => ({ default: m.CopyConnectPage })));
+const DexTrustPage = lazy(() => import('./pages/DexTrustPage').then((m) => ({ default: m.DexTrustPage })));
+const FaqPage = lazy(() => import('./pages/FaqPage').then((m) => ({ default: m.FaqPage })));
+const MarketsPage = lazy(() => import('./pages/MarketsPage').then((m) => ({ default: m.MarketsPage })));
+const MyAiPage = lazy(() => import('./pages/MyAiPage').then((m) => ({ default: m.MyAiPage })));
+const PortfolioPage = lazy(() => import('./pages/PortfolioPage').then((m) => ({ default: m.PortfolioPage })));
+const RadarLabPage = lazy(() => import('./pages/RadarLabPage').then((m) => ({ default: m.RadarLabPage })));
+const ServicesPage = lazy(() => import('./pages/ServicesPage').then((m) => ({ default: m.ServicesPage })));
+const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage })));
+const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
+const VerifyCardPage = lazy(() => import('./pages/VerifyCardPage').then((m) => ({ default: m.VerifyCardPage })));
+const WeeklyCardPage = lazy(() => import('./pages/WeeklyCardPage').then((m) => ({ default: m.WeeklyCardPage })));
+const UnifiedVaultAndCouncilPage = lazy(() =>
+  import('./pages/UnifiedVaultAndCouncilPage').then((m) => ({ default: m.UnifiedVaultAndCouncilPage }))
 );
 
-const BASE_TICKER_ITEMS: LiveTickerItem[] = [
-  { symbol: 'BTC', price: 96420, changePct24h: 2.4 },
-  { symbol: 'ETH', price: 3142, changePct24h: 1.9 },
-  { symbol: 'SOL', price: 186.4, changePct24h: 4.8, chain: 'solana' },
-  { symbol: 'BNB', price: 624.2, changePct24h: 2.3, chain: 'bsc' },
-  { symbol: 'PEPE', price: 0.0000184, changePct24h: 11.2, chain: 'ethereum' },
-  { symbol: 'TON', price: 5.42, changePct24h: 3.1 },
-];
-
-const ALERTS_STORAGE_KEY = 'dollarino_price_alerts_v1';
-
-function playSoftChime() {
+function safeLsGet(key: string): string | null {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.14);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.32);
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
   } catch {
-    // ignore audio autoplay block
+    return null;
   }
 }
 
-export default function App() {
-  const [tab, setTab] = useState<NavTab>(() => {
-    try {
-      const fromUrl = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
-      const candidate = fromUrl || localStorage.getItem('dollarino_active_tab_v1');
-      if (
-        candidate === 'wallet' ||
-        candidate === 'quant' ||
-        candidate === 'traders' ||
-        candidate === 'radar' ||
-        candidate === 'shield' ||
-        candidate === 'ai' ||
-        candidate === 'vault'
-      ) {
-        return candidate;
-      }
-    } catch {
-      // ignore
-    }
-    return 'wallet';
-  });
-  const [selectedTrader, setSelectedTrader] = useState<SmartTrader | null>(null);
+function safeLsSet(key: string, val: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, val);
+  } catch {}
+}
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('dollarino_active_tab_v1', tab);
-    } catch {
-      // ignore
-    }
-  }, [tab]);
+function safeSsGet(key: string): string | null {
+  try {
+    return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
 
-  const [lang, setLang] = useState<Lang>(() => {
-    try {
-      const saved = localStorage.getItem('dollarino_copy_lang');
-      if (saved === 'en' || saved === 'fa') return saved;
-      const tgLang = (window as any)?.Telegram?.WebApp?.initDataUnsafe?.user?.language_code;
-      const browserLangs = [
-        tgLang,
-        ...(Array.isArray(navigator.languages) ? navigator.languages : []),
-        navigator.language,
-      ]
-        .filter(Boolean)
-        .map((x) => String(x).toLowerCase());
-      if (browserLangs.some((code) => code.startsWith('fa') || code.startsWith('prs'))) {
-        return 'fa';
-      }
-      if (browserLangs.length > 0) return 'en';
-    } catch {
-      // ignore
-    }
-    return 'fa';
-  });
-  const [theme, setTheme] = useState<'cosmic' | 'paper'>(() => {
-    try {
-      return localStorage.getItem('dollarino_copy_theme') === 'paper' ? 'paper' : 'cosmic';
-    } catch {
-      return 'cosmic';
-    }
-  });
+function safeSsSet(key: string, val: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, val);
+  } catch {}
+}
 
-  const [personalWallets, setPersonalWallets] = useState<SavedPersonalWallet[]>(() => loadPersonalWallets());
-  const [vaultModal, setVaultModal] = useState<{ open: boolean; mode: VaultModalMode; vault: VaultId }>({
-    open: false,
-    mode: 'deposit',
-    vault: 'copy',
-  });
-  const [alerts, setAlerts] = useState<PriceAlertRule[]>(() => {
-    try {
-      const raw = localStorage.getItem(ALERTS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as PriceAlertRule[];
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return [
-      {
-        id: 'al-default-sol',
-        symbol: 'SOL',
-        condition: 'above',
-        targetPriceUsd: 205,
-        triggered: false,
-        createdAt: new Date().toISOString(),
-      },
-    ];
-  });
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('dollarino_sound_v1') !== 'off';
-    } catch {
+function applyLookToRoot(look: LookId) {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', look);
+  const isLight = look === 'paper';
+  root.classList.toggle('theme-light', isLight);
+  root.classList.toggle('dark', !isLight);
+  root.style.colorScheme = isLight ? 'light' : 'dark';
+  safeLsSet('dollarino_look', look);
+  safeLsSet('dollarino_theme', isLight ? 'light' : 'dark');
+}
+
+export function App() {
+  const [isSidePanelEmbed] = useState<boolean>(() => {
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('embed') === 'sidepanel' || qp.get('simple_only') === '1') {
+      safeSsSet('dollarino_embed_sidepanel', '1');
       return true;
     }
+    return safeSsGet('dollarino_embed_sidepanel') === '1';
   });
-  const [hideBalances, setHideBalances] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('dollarino_privacy_balances_v1') === 'on';
-    } catch {
-      return false;
+  const [lang, setLang] = useState<Lang>(() => (safeLsGet('dollarino_lang') === 'en' ? 'en' : 'fa'));
+  const [look, setLook] = useState<LookId>(() => {
+    const saved = safeLsGet('dollarino_look');
+    if (saved === 'paper' || saved === 'cosmic') return saved;
+    if (saved === 'obsidian' || saved === 'midnight') return 'cosmic';
+    return 'paper';
+  });
+  const [uiMode, setUiMode] = useState<UiMode>(() => {
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('embed') === 'sidepanel' || qp.get('simple_only') === '1' || qp.get('ui_mode') === 'simple' || safeSsGet('dollarino_embed_sidepanel') === '1') {
+      return 'simple';
     }
+    const saved = safeLsGet('dollarino_ui_mode');
+    if (saved === 'simple' || saved === 'pro') return saved;
+    return 'simple';
   });
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('dollarino_sound_v1', soundEnabled ? 'on' : 'off');
-    } catch {
-      // ignore
+  const [user, setUser] = useState<AuthUserInfo | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [publicScreen, setPublicScreen] = useState<'landing' | 'auth'>(() => {
+    const qp = new URLSearchParams(window.location.search);
+    return qp.get('auth_screen') === '1' || qp.get('tw_signup') === '1' || qp.get('embed') === 'sidepanel' ? 'auth' : 'landing';
+  });
+  const [authMode, setAuthMode] = useState<'login' | 'register'>(() => {
+    const qp = new URLSearchParams(window.location.search);
+    return qp.get('auth_mode') === 'login' ? 'login' : 'register';
+  });
+  const [pending2faToken, setPending2faToken] = useState<string | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [academyOpen, setAcademyOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(() => {
+    const qp = new URLSearchParams(window.location.search);
+    return qp.get('install') === '1' || qp.get('install') === 'true';
+  });
+  const [walletConnecting, setWalletConnecting] = useState(false);
+  const [twModalOpen, setTwModalOpen] = useState(false);
+  const [twHandoff, setTwHandoff] = useState<TrustWalletDappHandoff | null>(null);
+  const [twMobileLaunched, setTwMobileLaunched] = useState(false);
+  const [twModalError, setTwModalError] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const qp = new URLSearchParams(window.location.search);
+    const tab = qp.get('tab');
+    const quick = qp.get('quick');
+    if (quick === 'dex' || tab === 'dex') return 'dex';
+    if (quick === 'report') return 'portfolio';
+    if (tab === 'sniper') {
+      safeSsSet('dollarino_copy_subtab', 'sniper');
+      return 'copy';
     }
-  }, [soundEnabled]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('dollarino_privacy_balances_v1', hideBalances ? 'on' : 'off');
-    } catch {
-      // ignore
+    if (tab === 'cards') return 'card';
+    if (tab && ['overview', 'aichat', 'myai', 'terminal', 'markets', 'dex', 'radar', 'copy', 'portfolio', 'services', 'card', 'pricing', 'faq', 'admin'].includes(tab)) {
+      return tab as NavTab;
     }
-  }, [hideBalances]);
-
-  const [session, setSession] = useState<WalletSessionState | null>(null);
-  const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
-  const [authLoaded, setAuthLoaded] = useState(false);
-  const [authReason, setAuthReason] = useState<string | null>(null);
-  const [screenView, setScreenView] = useState<'landing' | 'app' | 'auth' | 'admin'>('landing');
-  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
-  const [subModalOpen, setSubModalOpen] = useState(false);
-  const pendingAdminAfterAuthRef = useRef(false);
-
-  const openAuthScreen = useCallback(
-    (mode: 'login' | 'register' = 'login', reason?: string | null, returnToAdmin = false) => {
-      pendingAdminAfterAuthRef.current = returnToAdmin;
-      setAuthInitialMode(mode);
-      setAuthReason(reason ?? null);
-      setScreenView('auth');
-    },
-    []
+    return 'overview';
+  });
+  const [quickAction, setQuickAction] = useState<string | null>(() => {
+    const q = new URLSearchParams(window.location.search).get('quick');
+    return q === 'bot-toggle' || q === 'kill-switch' ? q : null;
+  });
+  const [marketType, setMarketType] = useState<'SPOT' | 'FUTURES'>('FUTURES');
+  const [terminalSymbol, setTerminalSymbol] = useState<string>(
+    () => restoreTerminalSessionState('BTCUSDT', '15m').symbol
   );
+  const [terminalTradeOverlay, setTerminalTradeOverlay] = useState<import('./lib/types').TerminalTradeOverlay | null>(null);
+  const [marketFocusSymbol, setMarketFocusSymbol] = useState<string | null>(null);
+  const [marketFocusNonce, setMarketFocusNonce] = useState(0);
+  const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
+  const [markets, setMarkets] = useState<ExchangeMarket[]>([]);
+  const [siteMaintenance, setSiteMaintenance] = useState<SiteMaintenanceInfo | null>(null);
+  const [maintenanceAdminBypass, setMaintenanceAdminBypass] = useState(false);
+  const [popupAckBusy, setPopupAckBusy] = useState(false);
+  const [globalLiveVerifyOpen, setGlobalLiveVerifyOpen] = useState(false);
 
-  const enterAppScreen = useCallback(() => {
-    if (!authUser) {
-      openAuthScreen(
-        'register',
-        lang === 'fa'
-          ? 'برای دسترسی به حالت دموی رایگان و ترید، ابتدا وارد حساب خود شوید یا در چند ثانیه ثبت‌نام کنید.'
-          : 'Please sign in or register in seconds to access the Free Demo & trading terminal.'
+  useEffect(() => {
+    const onOpenLiveVerify = () => setGlobalLiveVerifyOpen(true);
+    window.addEventListener('dollarino:open-live-verify', onOpenLiveVerify);
+    return () => window.removeEventListener('dollarino:open-live-verify', onOpenLiveVerify);
+  }, []);
+
+  useEffect(() => {
+    const onRequireRiskTerms = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ routed?: boolean }>).detail;
+      if (detail?.routed) return;
+      if (activeTab !== 'overview') {
+        setActiveTab('overview');
+        window.setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('dollarino:require-risk-terms', { detail: { routed: true } }));
+        }, 80);
+      }
+    };
+    window.addEventListener('dollarino:require-risk-terms', onRequireRiskTerms);
+    return () => window.removeEventListener('dollarino:require-risk-terms', onRequireRiskTerms);
+  }, [activeTab]);
+
+  const checkSiteStatus = useCallback(async () => {
+    try {
+      const res = await apiFetch<{ ok?: boolean; maintenance?: SiteMaintenanceInfo }>('/api/public/site-status');
+      if (res?.maintenance) {
+        setSiteMaintenance(res.maintenance);
+      }
+    } catch {
+      // ignore transient offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkSiteStatus();
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void checkSiteStatus();
+    }, 60_000);
+    const onMaintEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<Partial<SiteMaintenanceInfo> & { maintenance?: boolean }>).detail;
+      setSiteMaintenance((prev) => ({
+        enabled: true,
+        titleFa: detail?.titleFa || prev?.titleFa || 'سایت در حال بروزرسانی فنی است',
+        titleEn: detail?.titleEn || prev?.titleEn || 'Scheduled Platform Maintenance',
+        messageFa: detail?.messageFa || prev?.messageFa || 'پلتفرم دلارینو موقتاً در حال بروزرسانی است.',
+        messageEn: detail?.messageEn || prev?.messageEn || 'Dollarino is temporarily under maintenance.',
+        eta: detail?.eta ?? prev?.eta ?? '',
+        updatedAt: prev?.updatedAt ?? null,
+      }));
+    };
+    window.addEventListener('dollarino:site-maintenance', onMaintEvent);
+    return () => {
+      clearInterval(iv);
+      window.removeEventListener('dollarino:site-maintenance', onMaintEvent);
+    };
+  }, [checkSiteStatus]);
+
+  const acknowledgePopup = useCallback(async (popup: UserPopupMessage, targetRoute?: string | null) => {
+    setPopupAckBusy(true);
+    try {
+      await apiFetch(`/api/trading/popups/${popup.id}/ack`, { method: 'POST' }).catch(() => {});
+      setDashboard((prev) =>
+        prev
+          ? {
+              ...prev,
+              pendingPopups: (prev.pendingPopups || []).filter((p) => p.id !== popup.id),
+            }
+          : prev
       );
+      if (targetRoute) {
+        const mapped = targetRoute === 'subscription' ? 'pricing' : targetRoute;
+        const allowed: NavTab[] = ['overview', 'aichat', 'myai', 'terminal', 'markets', 'dex', 'radar', 'copy', 'portfolio', 'services', 'card', 'pricing', 'faq', 'admin'];
+        if (allowed.includes(mapped as NavTab)) {
+          setActiveTab(mapped as NavTab);
+        }
+      }
+    } finally {
+      setPopupAckBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (user && !isSidePanelEmbed) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', activeTab);
+        window.history.replaceState(null, '', url.pathname + url.search);
+      } catch {
+        // ignore history errors in sandboxed frames
+      }
+    }
+  }, [activeTab, user, isSidePanelEmbed]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('dir', lang === 'fa' ? 'rtl' : 'ltr');
+    root.setAttribute('lang', lang);
+    try {
+      localStorage.setItem('dollarino_lang', lang);
+    } catch {
+      // ignore storage errors
+    }
+  }, [lang]);
+  const [verifyCardId, setVerifyCardId] = useState<string | null>(() => {
+    const m = window.location.pathname.match(/^\/verify-card\/([A-Za-z0-9_-]+)/);
+    return m?.[1] ?? null;
+  });
+
+  useEffect(() => {
+    applyLookToRoot(look);
+    getNativeBridge()?.setStatusBarStyle?.(look !== 'paper');
+  }, [look]);
+
+  useEffect(() => {
+    initTelegramMiniApp(look === 'paper' ? '#F3F7FF' : '#040917');
+  }, [look]);
+
+  useEffect(() => {
+    if (!isAndroidNativeApp()) return;
+    const stopLoop = startAndroidForegroundNotificationLoop((tab) => {
+      setActiveTab(tab);
+    });
+    window.__dollarinoHandleAndroidBack = () => {
+      if (supportOpen) {
+        setSupportOpen(false);
+        return true;
+      }
+      if (academyOpen) {
+        setAcademyOpen(false);
+        return true;
+      }
+      if (installOpen) {
+        setInstallOpen(false);
+        return true;
+      }
+      if (twModalOpen) {
+        setTwModalOpen(false);
+        return true;
+      }
+      if (user && activeTab !== 'overview') {
+        setActiveTab('overview');
+        triggerNativeHaptic('light');
+        return true;
+      }
+      if (!user && publicScreen === 'auth') {
+        setPublicScreen('landing');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      stopLoop();
+      delete window.__dollarinoHandleAndroidBack;
+    };
+  }, [supportOpen, academyOpen, installOpen, twModalOpen, user, activeTab, publicScreen]);
+
+  useEffect(() => {
+    if (!user || !isAndroidNativeApp()) return;
+    syncNativeAuthSession({ id: user.id, username: user.username });
+    void registerAndroidDeviceWithBackend();
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || Boolean(user.must_change_credentials) || isSidePanelEmbed) return;
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('tw_autoconnect') === '1') return;
+    const hasTw = Boolean(
+      user.trust_wallet_address || user.trust_wallet_tron || user.trust_wallet_solana || user.trust_wallet_ton
+    );
+    const seenKey = `dollarino_academy_done_${user.id}`;
+    if (!hasTw && !localStorage.getItem(seenKey) && activeTab !== 'admin') {
+      setAcademyOpen(true);
+    }
+  }, [user, activeTab, isSidePanelEmbed]);
+
+  const handleSetLang = (l: Lang) => {
+    setLang(l);
+    localStorage.setItem('dollarino_lang', l);
+  };
+
+  const handleSetUiMode = (next: UiMode) => {
+    if (isSidePanelEmbed) {
+      setUiMode('simple');
       return;
     }
-    try {
-      localStorage.setItem('dollarino_entered_app_v1', '1');
-    } catch {
-      // ignore
+    setUiMode(next);
+    localStorage.setItem('dollarino_ui_mode', next);
+    if (user) {
+      void apiFetch('/api/auth/ui-preferences', {
+        method: 'PATCH',
+        body: JSON.stringify({ uiMode: next }),
+      }).catch(() => {});
     }
-    setScreenView('app');
-  }, [authUser, lang, openAuthScreen]);
+  };
 
-  const syncServerLinkedWallets = useCallback((user: AuthUserProfile | null) => {
-    if (!user) return;
-    const candidates = [
-      user.primaryWallet,
-      user.linkedEvmWallet,
-      user.linkedSolanaWallet,
-      user.linkedTronWallet,
-    ].filter((w): w is string => Boolean(w && !isDemoWalletAddress(w)));
-    if (candidates.length === 0) return;
+  const handleSelectLook = (next: LookId) => {
+    setLook(next);
+    applyLookToRoot(next);
+  };
 
-    const unique = Array.from(new Set(candidates.map((w) => w.trim())));
-    setPersonalWallets((prev) => {
-      let next = prev;
-      for (const addr of unique) {
-        const already = next.some((p) => p.address.toLowerCase() === addr.toLowerCase());
-        if (!already) {
-          const isEvm = /^0x[a-fA-F0-9]{40}$/.test(addr);
-          const isTron = /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(addr);
-          next = upsertPersonalWallet(next, {
-            label: isEvm ? 'حساب EVM همگام‌سازی‌شده' : isTron ? 'حساب TRON همگام‌سازی‌شده' : 'حساب Solana همگام‌سازی‌شده',
-            address: addr,
-            chain: isEvm ? 'bsc' : isTron ? 'tron' : 'solana',
-            provider: isEvm ? 'trust_wallet' : isTron ? 'tron_injected' : 'solana_injected',
-            customBalanceUsd: 0,
-            isRealConnected: true,
-            ownershipStatus: 'verified_owner',
+  const handleToggleDaylight = () => {
+    handleSelectLook(look === 'paper' ? 'cosmic' : 'paper');
+  };
+
+  const loadSessionAndDashboard = useCallback(async () => {
+    try {
+      setAuthError(null);
+      const urlParams = new URLSearchParams(window.location.search);
+      const tgLoginToken = urlParams.get('tg_login');
+      const tgWidgetHash = urlParams.get('hash');
+      const tgWidgetId = urlParams.get('id');
+      const googleToken = urlParams.get('google_token') || urlParams.get('auth_token');
+      const google2fa = urlParams.get('google_2fa') || urlParams.get('twofa_token');
+      const googleError = urlParams.get('google_error') || urlParams.get('auth_error');
+
+      if (googleError) {
+        setAuthError(googleError);
+        setPublicScreen('auth');
+        setAuthMode('login');
+        urlParams.delete('google_error');
+        urlParams.delete('auth_error');
+        const nextQuery = urlParams.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+      } else if (google2fa) {
+        setPending2faToken(google2fa);
+        setPublicScreen('auth');
+        setAuthMode('login');
+        urlParams.delete('google_2fa');
+        urlParams.delete('twofa_token');
+        const nextQuery = urlParams.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+      } else if (googleToken) {
+        setStoredToken(googleToken);
+        urlParams.delete('google_token');
+        urlParams.delete('auth_token');
+        const nextQuery = urlParams.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+      } else if (tgLoginToken) {
+        const magicRes = await apiFetch<{ token?: string; user?: AuthUserInfo; requires2fa?: boolean; challengeToken?: string }>('/api/auth/telegram-magic-login', {
+          method: 'POST',
+          body: JSON.stringify({ token: tgLoginToken }),
+        });
+        urlParams.delete('tg_login');
+        urlParams.delete('install');
+        const nextQuery = urlParams.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+        if (magicRes.requires2fa && magicRes.challengeToken) {
+          setPending2faToken(magicRes.challengeToken);
+          setPublicScreen('auth');
+          setAuthMode('login');
+          setUser(null);
+          setDashboard(null);
+          return;
+        }
+        if (magicRes.token) setStoredToken(magicRes.token);
+      } else if (tgWidgetHash && tgWidgetId) {
+        const widgetPayload: Record<string, string> = {};
+        for (const k of ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date', 'hash']) {
+          const v = urlParams.get(k);
+          if (v) widgetPayload[k] = v;
+        }
+        const widgetRes = await apiFetch<{ token?: string; user?: AuthUserInfo; requires2fa?: boolean; challengeToken?: string }>('/api/auth/telegram-login-widget', {
+          method: 'POST',
+          body: JSON.stringify(widgetPayload),
+        });
+        for (const k of ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date', 'hash']) {
+          urlParams.delete(k);
+        }
+        const nextQuery = urlParams.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+        if (widgetRes.requires2fa && widgetRes.challengeToken) {
+          setPending2faToken(widgetRes.challengeToken);
+          setPublicScreen('auth');
+          setAuthMode('login');
+          setUser(null);
+          setDashboard(null);
+          return;
+        }
+        if (widgetRes.token) setStoredToken(widgetRes.token);
+      }
+
+      let me: { user: AuthUserInfo } | null = null;
+      const sess = await apiFetch<{ authenticated: boolean; user: AuthUserInfo | null }>('/api/auth/session');
+      if (sess.authenticated && sess.user) {
+        me = { user: sess.user };
+      } else if (isInsideTelegramMiniApp()) {
+        const tg = getTelegramWebApp();
+        if (tg?.initData) {
+          const authRes = await apiFetch<{ token?: string; user?: AuthUserInfo; requires2fa?: boolean; challengeToken?: string }>('/api/auth/telegram-webapp', {
+            method: 'POST',
+            body: JSON.stringify({ initData: tg.initData }),
           });
-        }
-      }
-      return next;
-    });
-
-    const currentStored = getStoredWalletAddress();
-    const targetPrimary = unique[0];
-    if (targetPrimary && (isDemoWalletAddress(currentStored) || !currentStored)) {
-      const isEvm = /^0x[a-fA-F0-9]{40}$/.test(targetPrimary);
-      const isTron = /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(targetPrimary);
-      setStoredWalletAddress(targetPrimary);
-      void api
-        .connectWallet({
-          walletAddress: targetPrimary,
-          provider: isEvm ? 'trust_wallet' : isTron ? 'tron_injected' : 'solana_injected',
-        })
-        .catch(() => undefined);
-    }
-  }, []);
-
-  const refreshAuthUser = useCallback(async () => {
-    try {
-      try {
-        const tg = (window as any)?.Telegram?.WebApp;
-        if (tg) {
-          tg.ready?.();
-          tg.expand?.();
-        }
-        const params = new URLSearchParams(window.location.search);
-        const urlToken = params.get('authToken');
-        if (urlToken) {
-          setAuthToken(urlToken);
-          params.delete('authToken');
-          const nextQs = params.toString();
-          window.history.replaceState({}, '', `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}`);
-        }
-      } catch {
-        // ignore
-      }
-      let res = await platformApi.getMe();
-      let u = res.authenticated ? res.user : null;
-
-      // Auto-authenticate inside Telegram Mini App when initData is supplied
-      if (!u) {
-        const tgInitData = (window as any)?.Telegram?.WebApp?.initData;
-        if (typeof tgInitData === 'string' && tgInitData.length > 10) {
-          try {
-            const tgRes = await platformApi.telegramWebAppAuth(tgInitData);
-            if (tgRes.user) {
-              u = tgRes.user;
-              localStorage.setItem('dollarino_entered_app_v1', '1');
-            }
-          } catch {
-            // fall back to landing / auth page
+          if (authRes.requires2fa && authRes.challengeToken) {
+            setPending2faToken(authRes.challengeToken);
+            setPublicScreen('auth');
+            setAuthMode('login');
+            setUser(null);
+            setDashboard(null);
+            return;
+          }
+          if (authRes.token && authRes.user) {
+            setStoredToken(authRes.token);
+            me = { user: authRes.user };
           }
         }
       }
-
-      setAuthUser(u);
-      if (u) {
-        syncServerLinkedWallets(u);
+      if (!me) {
+        setUser(null);
+        setDashboard(null);
+        return;
       }
-      if (u && localStorage.getItem('dollarino_entered_app_v1') === '1') {
-        setScreenView((prev) => (prev === 'landing' ? 'app' : prev));
+      setUser(me.user);
+      if (me.user.role?.toLowerCase() !== 'owner' && me.user.role?.toLowerCase() !== 'admin') {
+        setMaintenanceAdminBypass(false);
       }
-      if (!u) {
-        setScreenView((prev) => (prev === 'app' || prev === 'admin' ? 'landing' : prev));
+      if ((me.user.role === 'owner' || me.user.role === 'admin') && Boolean(me.user.must_change_credentials)) {
+        setDashboard(null);
+        return;
       }
-    } catch {
-      setAuthUser(null);
-      setScreenView((prev) => (prev === 'app' || prev === 'admin' ? 'landing' : prev));
+      if (isSidePanelEmbed) {
+        setUiMode('simple');
+      } else if (me.user.ui_mode === 'simple' || me.user.ui_mode === 'pro') {
+        setUiMode(me.user.ui_mode);
+        localStorage.setItem('dollarino_ui_mode', me.user.ui_mode);
+      }
+      const dashPromise = apiFetch<DashboardPayload>('/api/trading/dashboard');
+      const futuresMktsPromise = apiFetch<{ markets: ExchangeMarket[] }>('/api/trading/markets?marketType=FUTURES').catch(() => ({ markets: [] }));
+      const dash = await dashPromise;
+      if (dash.iranRate?.usdtIrt) {
+        setLiveUsdtIrt(dash.iranRate.usdtIrt, dash.iranRate.source);
+      } else {
+        apiFetch<{ usdtIrt?: number; source?: string }>('/api/public/usdt-irt-rate')
+          .then((r) => {
+            if (r?.usdtIrt) setLiveUsdtIrt(r.usdtIrt, r.source);
+          })
+          .catch(() => {});
+      }
+      const activeMkt: 'SPOT' | 'FUTURES' = dash.config?.market_type === 'SPOT' ? 'SPOT' : 'FUTURES';
+      setMarketType(activeMkt);
+      setDashboard(dash);
+      if (dash.config?.symbol) setTerminalSymbol((prev) => prev || dash.config.symbol);
+      void (activeMkt === 'FUTURES'
+        ? futuresMktsPromise
+        : apiFetch<{ markets: ExchangeMarket[] }>('/api/trading/markets?marketType=SPOT').catch(() => ({ markets: [] }))
+      ).then((mkts) => {
+        if (mkts.markets.length) setMarkets(mkts.markets);
+      });
+    } catch (err) {
+      setUser(null);
+      setDashboard(null);
+      const msg = err instanceof Error ? err.message : '';
+      if (msg && !msg.includes('Authentication required')) setAuthError(msg);
     } finally {
-      setAuthLoaded(true);
+      setAuthChecked(true);
     }
-  }, [syncServerLinkedWallets]);
+  }, []);
 
   useEffect(() => {
-    void refreshAuthUser();
-  }, [refreshAuthUser]);
-
-  // Strict Auth Guard: Demo & App are never accessible without signing in
-  useEffect(() => {
-    if (authLoaded && !authUser && (screenView === 'app' || screenView === 'admin')) {
-      setScreenView('landing');
-    }
-  }, [authLoaded, authUser, screenView]);
-  const [rules, setRules] = useState<CopyRule[]>([]);
-  const [positions, setPositions] = useState<CopyPosition[]>([]);
-  const [guardianReports, setGuardianReports] = useState<AiGuardianReport[]>([]);
-  const [suspiciousTraders, setSuspiciousTraders] = useState<SuspiciousTraderRecord[]>([]);
-  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('root');
-  const [aiAnalyzeReq, setAiAnalyzeReq] = useState<AiAnalyzeRequest | null>(null);
-  const [events, setEvents] = useState<BotEvent[]>([]);
-  const [tradersCache, setTradersCache] = useState<SmartTrader[]>([]);
-  const [tickerItems, setTickerItems] = useState<LiveTickerItem[]>(BASE_TICKER_ITEMS);
-  const [tickLoading, setTickLoading] = useState(false);
-
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [connectModalTab, setConnectModalTab] = useState<'list' | 'add' | 'assets' | 'swap'>('list');
-  const [pendingLiveSwitch, setPendingLiveSwitch] = useState(false);
-  const [verifyModalOpen, setVerifyModalOpen] = useState(false);
-  const [verifyCode, setVerifyCode] = useState('');
-  const [publicVerifyOpen, setPublicVerifyOpen] = useState<boolean>(() => {
-    try {
-      return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('verify');
-    } catch {
-      return false;
-    }
-  });
-  const [publicVerifyCode, setPublicVerifyCode] = useState<string>(() => {
-    try {
-      return typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search).get('verify')?.trim() || ''
-        : '';
-    } catch {
-      return '';
-    }
-  });
-  const [alertsOpen, setAlertsOpen] = useState(false);
-  const [killModalOpen, setKillModalOpen] = useState(false);
-  const [killBusy, setKillBusy] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [bundleOpen, setBundleOpen] = useState(false);
-  const [bundleTraders, setBundleTraders] = useState<SmartTrader[]>([]);
-  const [botConsentOpen, setBotConsentOpen] = useState(false);
-  const [botConsentBusy, setBotConsentBusy] = useState(false);
-  const [aiCouncilEngineInfo, setAiCouncilEngineInfo] = useState<{ label: string; isReal: boolean }>({
-    label: 'موتور دوگانه داخلی کوانت + تکنیکال دلارینو',
-    isReal: false,
-  });
-  const [editingPos, setEditingPos] = useState<CopyPosition | null>(null);
-  const [chartTarget, setChartTarget] = useState<{
-    token: LiveChartToken;
-    rawRadarToken?: DexMemeToken;
-  } | null>(null);
-  const [strategyTarget, setStrategyTarget] = useState<{
-    trader: SmartTrader;
-    existingRule?: CopyRule | null;
-    simPrefill?: SimulationConfig | null;
-  } | null>(null);
-  const [scalpToken, setScalpToken] = useState<DexMemeToken | null>(null);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+    void loadSessionAndDashboard();
+  }, [loadSessionAndDashboard]);
 
   useEffect(() => {
-    const d = document.documentElement;
-    d.setAttribute('data-theme', theme);
-    d.classList.toggle('theme-light', theme === 'paper');
-    d.classList.toggle('dark', theme === 'cosmic');
-    d.lang = lang;
-    d.dir = lang === 'en' ? 'ltr' : 'rtl';
-  }, [theme, lang]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(alerts));
-    } catch {
-      // ignore
-    }
-  }, [alerts]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setPaletteOpen((v) => !v);
-      } else if (e.key === 'Escape') {
-        setPaletteOpen(false);
+    const onTokenUpdated = () => {
+      void loadSessionAndDashboard();
+    };
+    const on2faRequired = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tempToken?: string }>).detail;
+      if (detail?.tempToken) {
+        setPending2faToken(detail.tempToken);
+        setPublicScreen('auth');
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
-    const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [{ ...toast, id }, ...prev].slice(0, 4));
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
-  }, []);
-
-  const notify = useCallback(
-    (msg: string, level: 'success' | 'warn' | 'danger' | 'info' = 'info') => {
-      pushToast({
-        type: level === 'danger' ? 'error' : level,
-        title: msg,
-      });
-    },
-    [pushToast]
-  );
-
-  const stateReqSeqRef = useRef(0);
-  const mutationLockUntilRef = useRef(0);
-  const seenEventIdsRef = useRef<Set<string>>(new Set());
-  const initialEventsHydratedRef = useRef(false);
-
-  const applyOptimisticSessionPatch = useCallback(
-    (nextOrPatch: WalletSessionState | Partial<WalletSessionState>) => {
-      stateReqSeqRef.current += 1;
-      mutationLockUntilRef.current = Date.now() + 3500;
-      setSession((prev) => {
-        if (!prev) return 'walletAddress' in nextOrPatch ? (nextOrPatch as WalletSessionState) : prev;
-        return { ...prev, ...nextOrPatch };
-      });
-    },
-    []
-  );
-
-  const refreshGuardianData = useCallback(async () => {
-    try {
-      const gRes = await api.getAiGuardianReports();
-      setGuardianReports(gRes.reports || []);
-      setSuspiciousTraders(gRes.suspicious || []);
-    } catch {
-      // ignore transient error
-    }
-  }, []);
-
-  const refreshWalletState = useCallback(
-    async (force = false) => {
-      if (!force && Date.now() < mutationLockUntilRef.current) return;
-      const seq = ++stateReqSeqRef.current;
-      try {
-        const data = await api.getWalletState();
-        if (seq !== stateReqSeqRef.current) return; // Discard stale in-flight poll
-        setSession(data.session);
-        setRules(data.rules);
-        setPositions(data.positions);
-        setEvents(data.events);
-
-        // Dispatch real Site / Browser Web Notifications for brand-new critical or trade events
-        if (!initialEventsHydratedRef.current) {
-          for (const ev of data.events) seenEventIdsRef.current.add(ev.id);
-          initialEventsHydratedRef.current = true;
-        } else {
-          for (const ev of data.events.slice(0, 6)) {
-            if (!seenEventIdsRef.current.has(ev.id)) {
-              seenEventIdsRef.current.add(ev.id);
-              if (ev.level === 'danger' || ev.level === 'warn' || ev.level === 'success') {
-                void sendSiteNotification({
-                  title: ev.title,
-                  body: ev.detail,
-                  level: ev.level,
-                  tag: `dollarino-ev-${ev.id}`,
-                });
-              }
-            }
-          }
-        }
-        void refreshGuardianData();
-      } catch {
-        // silent retry on next poll
-      }
-    },
-    [refreshGuardianData]
-  );
-
-  const handleSetDemoBalance = useCallback(
-    async (mainWalletBalanceUsd: number) => {
-      try {
-        mutationLockUntilRef.current = Date.now() + 3500;
-        const res = await api.setDemoBalance({ mainWalletBalanceUsd });
-        if (res.session) applyOptimisticSessionPatch(res.session);
-        await refreshWalletState(true);
-        pushToast({
-          type: 'success',
-          title: t(
-            lang,
-            `موجودی کیف‌پول دمو روی $${mainWalletBalanceUsd.toLocaleString('en-US')} تنظیم شد ✓`,
-            `Demo Wallet balance set to $${mainWalletBalanceUsd.toLocaleString('en-US')} ✓`
-          ),
-        });
-      } catch (e) {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'Failed to update demo balance' });
-      }
-    },
-    [applyOptimisticSessionPatch, lang, pushToast, refreshWalletState]
-  );
-
-  const handleToggleCompoundTarget = useCallback(
-    async (target: 'copy' | 'radar', enabled: boolean) => {
-      try {
-        mutationLockUntilRef.current = Date.now() + 3500;
-        const res = await api.updateCompoundStrategy(
-          target === 'copy' ? { enabledOnCopyTrade: enabled } : { enabledOnDexRadar: enabled }
-        );
-        if (res.session) applyOptimisticSessionPatch(res.session);
-        await refreshWalletState(true);
-        pushToast({
-          type: enabled ? 'success' : 'info',
-          title: enabled
-            ? target === 'copy'
-              ? t(lang, 'سود مرکب روی کپی‌ترید فعال شد ✓', 'Compound Strategy enabled on Copy-Trade ✓')
-              : t(lang, 'سود مرکب روی رادار دکس فعال شد ✓', 'Compound Strategy enabled on DEX Radar ✓')
-            : target === 'copy'
-              ? t(lang, 'سود مرکب روی کپی‌ترید خاموش شد', 'Compound Strategy disabled on Copy-Trade')
-              : t(lang, 'سود مرکب روی رادار دکس خاموش شد', 'Compound Strategy disabled on DEX Radar'),
-        });
-      } catch (e) {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'Compound toggle failed' });
-      }
-    },
-    [lang, pushToast, refreshWalletState]
-  );
-
-  const openSettingsSection = useCallback((sec: SettingsSectionId) => {
-    setSelectedTrader(null);
-    setSettingsSection(sec);
-    setTab('vault');
-  }, []);
-
-  const handleRunGuardianNow = useCallback(async () => {
-    try {
-      const res = await api.runAiGuardianNow();
-      setGuardianReports(res.reports || []);
-      setSuspiciousTraders(res.suspicious || []);
-      if (res.session) setSession(res.session);
-      await refreshWalletState();
-      pushToast({
-        type: res.quarantinedNow.length > 0 ? 'warn' : 'success',
-        title:
-          res.quarantinedNow.length > 0
-            ? t(
-                lang,
-                `نگهبان AI: ${res.quarantinedNow.length} تریدر مشکوک متوقف و قرنطینه شد.`,
-                `AI Guardian quarantined ${res.quarantinedNow.length} suspicious trader(s).`
-              )
-            : res.breakevenProtectedCount > 0
-              ? t(
-                  lang,
-                  `نگهبان AI: ${res.breakevenProtectedCount} پوزیشن سودده بیمه سر‌به‌سر شد.`,
-                  `AI Guardian locked ${res.breakevenProtectedCount} position(s) at Breakeven.`
-                )
-              : t(lang, 'گزارش نگهبان ۲۴/۷: تمام ربات‌ها و پوزیشن‌ها سالم‌اند.', '24/7 AI Audit: Portfolio Healthy.'),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'Guardian scan failed' });
-    }
-  }, [lang, pushToast, refreshWalletState]);
-
-  const handleToggleSleepSafe = useCallback(
-    async (enabled: boolean) => {
-      try {
-        const res = await api.setSleepSafeMode(enabled);
-        if (res.session) setSession(res.session);
-        if (res.reports) setGuardianReports(res.reports);
-        await refreshWalletState();
-        pushToast({
-          type: 'success',
-          title: enabled
-            ? t(lang, 'حالت خواب آسوده ۲۴/۷ فعال شد (قفل سود ۲۵٪ + نگهبان AI روشن)', '24/7 Sleep Safe Activated!')
-            : t(lang, 'حالت خواب آسوده خاموش شد', 'Sleep Safe Mode disabled'),
-        });
-      } catch (e) {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'Sleep Safe update failed' });
-      }
-    },
-    [lang, pushToast, refreshWalletState]
-  );
-
-  const handleFlagSuspiciousTrader = useCallback(
-    async (trader: SmartTrader) => {
-      try {
-        const res = await api.flagSuspiciousTrader({ traderId: trader.id });
-        setSuspiciousTraders(res.items || []);
-        await refreshWalletState();
-        setSelectedTrader(null);
-        pushToast({
-          type: 'warn',
-          title: t(lang, `«${trader.name}» متوقف و به لیست مشکوک‌ها منتقل شد.`, `"${trader.name}" moved to Suspicious Watchlist.`),
-        });
-      } catch (e) {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'Flag failed' });
-      }
-    },
-    [lang, pushToast, refreshWalletState]
-  );
-
-  // Visibility-aware polling (pauses in background tabs to eliminate mobile CPU/battery lag)
-  useEffect(() => {
-    void refreshWalletState();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refreshWalletState();
-    }, 25_000);
-    const onVis = () => {
-      if (!document.hidden) void refreshWalletState();
-    };
-    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('dollarino:auth-token-updated', onTokenUpdated);
+    window.addEventListener('dollarino:auth-2fa-required', on2faRequired);
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('dollarino:auth-token-updated', onTokenUpdated);
+      window.removeEventListener('dollarino:auth-2fa-required', on2faRequired);
     };
-  }, [refreshWalletState]);
+  }, [loadSessionAndDashboard]);
 
-  // Hydrate Live Ticker with real DexScreener hot tokens + Top Traders
-  useEffect(() => {
-    void api
-      .getRadarTokens({ tab: 'trending' })
-      .then((res) => {
-        const liveHot: LiveTickerItem[] = (res.tokens || []).slice(0, 8).map((tk) => ({
-          symbol: tk.symbol,
-          price: tk.priceUsd,
-          changePct24h: tk.priceChange24h,
-          imageUrl: tk.imageUrl,
-          chain: tk.chain,
-          isLiveMeme: true,
-        }));
-        if (liveHot.length > 0) setTickerItems([...BASE_TICKER_ITEMS, ...liveHot]);
-      })
-      .catch(() => {});
-
-    void api
-      .getTraders({ sort: 'pnl30d' })
-      .then((res) => setTradersCache(res.traders || []))
-      .catch(() => {});
-  }, []);
-
-  // Sync active AI Engine label so Home, Settings & Bot Consent Modal clearly show which AI engine is active
+  // Deploy-parity guard: the Pages frontend and the Worker API are deployed separately.
+  // When the Worker still runs an older build, brand-new routes 404
+  // (e.g. `/api/trading/accept-risk-terms`) and the UI silently looks broken.
+  // Detect it early, tell the user precisely what to do, and self-heal once.
   useEffect(() => {
     let cancelled = false;
-    void api
-      .getAiAgents()
-      .then((res) => {
+    void (async () => {
+      try {
+        const health = await apiFetch<{ ok?: boolean; version?: string }>('/api/health');
         if (cancelled) return;
-        const agents = res.agents || [];
-        const enabledAgents = agents.filter((a) => a.enabled);
-        const exclusiveId = session?.exclusiveExternalAiModelId;
-        const exclusiveAgent =
-          session?.useExclusiveExternalAi && enabledAgents.length > 0
-            ? enabledAgents.find((a) => a.id === exclusiveId) || enabledAgents[0]
-            : null;
-        if (exclusiveAgent) {
-          setAiCouncilEngineInfo({
-            label: `${exclusiveAgent.name} (${exclusiveAgent.provider})`,
-            isReal: true,
-          });
-        } else if (enabledAgents.length > 0) {
-          setAiCouncilEngineInfo({
-            label:
-              lang === 'en'
-                ? `Multi-AI Council (${enabledAgents.length} Live Models)`
-                : `شورای چند هوش مصنوعی (${enabledAgents.length} مدل زنده)`,
-            isReal: true,
-          });
-        } else {
-          setAiCouncilEngineInfo({
-            label:
-              lang === 'en'
-                ? 'Dollarino Built-in Dual Quant + Technical AI'
-                : 'موتور دوگانه داخلی کوانت + تکنیکال دلارینو',
-            isReal: false,
-          });
-        }
-      })
-      .catch(() => {});
+        const apiVersion = String(health?.version ?? '').trim();
+        if (!apiVersion || apiVersion === APP_VERSION) return;
+
+        const bannerKey = `dollarino_api_version_mismatch_${apiVersion}`;
+        if (safeSsGet(bannerKey) === '1') return;
+        safeSsSet(bannerKey, '1');
+
+        const payload = {
+          uiVersion: APP_VERSION,
+          apiVersion,
+          message: lang === 'fa'
+            ? `سرویس API روی نسخه ${apiVersion} است ولی رابط کاربری ${APP_VERSION} — بخشی از قابلیت‌ها ۴۰۴ می‌دهند.`
+            : `API service is on ${apiVersion} while the UI is ${APP_VERSION} — some features will 404.`,
+        };
+        console.warn('[dollarino] deploy parity mismatch', payload);
+
+        pushFloatingToast(
+          lang === 'fa'
+            ? `نسخه سرور (${apiVersion}) با رابط کاربری (${APP_VERSION}) هم‌خوان نیست. برای رفع موقت، حافظه نهان را پاک کنید یا اپراتور باید Worker را دوباره دیپلوی کند.`
+            : `Server build (${apiVersion}) does not match the UI (${APP_VERSION}). Hard-refresh, or the operator must redeploy the Worker.`,
+          'warn',
+          9000,
+          {
+            label: lang === 'fa' ? 'بروزرسانی اپ' : 'Reload app',
+            onClick: () => {
+              if ('caches' in window) {
+                void window.caches.keys().then((keys) => Promise.all(keys.map((k) => window.caches.delete(k))));
+              }
+              for (const reg of [navigator.serviceWorker?.controller]) reg?.postMessage?.({ type: 'SKIP_WAITING' });
+              window.location.reload();
+            },
+          }
+        );
+      } catch {
+        // `/api/health` itself failing means the Worker/Pages proxy is unreachable;
+        // login and dashboard calls already surface that error.
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [lang, session?.walletAddress, session?.useExclusiveExternalAi, session?.exclusiveExternalAiModelId]);
+  }, [lang]);
 
-  const tickerPrices = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const item of tickerItems) {
-      map[item.symbol.toUpperCase()] = item.price;
-    }
-    for (const pos of positions) {
-      if (pos.currentPriceUsd > 0) map[pos.tokenSymbol.toUpperCase()] = pos.currentPriceUsd;
-    }
-    return map;
-  }, [tickerItems, positions]);
-
-  // Evaluate Price Alerts against live ticker prices
+  const hasActivePositionsRef = useRef(false);
+  const lastTickSigRef = useRef('');
   useEffect(() => {
-    let triggeredAny: PriceAlertRule | null = null;
-    setAlerts((prev) => {
-      let changed = false;
-      const next = prev.map((al) => {
-        if (al.triggered) return al;
-        const p = tickerPrices[al.symbol.toUpperCase()];
-        if (!p) return al;
-        const hit = al.condition === 'above' ? p >= al.targetPriceUsd : p <= al.targetPriceUsd;
-        if (hit) {
-          changed = true;
-          triggeredAny = al;
-          return { ...al, triggered: true };
+    hasActivePositionsRef.current = Boolean(
+      dashboard &&
+        (dashboard.openTrades.length > 0 ||
+          dashboard.dexTrades?.some((d) => d.status === 'OPEN') ||
+          dashboard.smartCopyPositions?.some((p) => p.status === 'OPEN') ||
+          dashboard.perpOrders?.some((o) => o.status !== 'CLOSED' && o.status !== 'CANCELLED'))
+    );
+  }, [dashboard]);
+
+  useEffect(() => {
+    if (!user || Boolean(user.must_change_credentials)) return;
+    let cancelled = false;
+    let tickInFlight = false;
+    let tickTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleTick = () => {
+      if (cancelled) return;
+      const delayMs = hasActivePositionsRef.current ? 12_000 : 60_000;
+      tickTimer = setTimeout(() => {
+        if (cancelled) return;
+        if (tickInFlight || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
+          scheduleTick();
+          return;
         }
-        return al;
-      });
-      return changed ? next : prev;
-    });
-    if (triggeredAny) {
-      const hitRule: PriceAlertRule = triggeredAny;
-      if (soundEnabled) playSoftChime();
-      const alertTitle = t(lang, `هشدار قیمت ${hitRule.symbol} فعال شد!`, `Price Alert Hit: ${hitRule.symbol}!`);
-      const alertBody = `${hitRule.symbol} ${hitRule.condition === 'above' ? '≥' : '≤'} $${hitRule.targetPriceUsd}`;
-      pushToast({
-        type: 'success',
-        title: alertTitle,
-        detail: alertBody,
-      });
-      void sendSiteNotification({
-        title: alertTitle,
-        body: alertBody,
-        tag: `price-alert-${hitRule.id}`,
-      });
-    }
-  }, [tickerPrices, soundEnabled, lang, pushToast]);
-
-  const toggleTheme = () => {
-    const next = theme === 'cosmic' ? 'paper' : 'cosmic';
-    setTheme(next);
-    try {
-      localStorage.setItem('dollarino_copy_theme', next);
-    } catch {
-      // ignore
-    }
-  };
-
-  const toggleLang = () => {
-    const next: Lang = lang === 'fa' ? 'en' : 'fa';
-    setLang(next);
-    try {
-      localStorage.setItem('dollarino_copy_lang', next);
-    } catch {
-      // ignore
-    }
-  };
-
-  // Handle public Profit Card verification link: /?verify=DLV-...
-  useEffect(() => {
-    const syncVerifyFromUrl = () => {
-      try {
-        const sp = new URLSearchParams(window.location.search);
-        if (sp.has('verify')) {
-          setPublicVerifyCode(sp.get('verify')?.trim() || '');
-          setPublicVerifyOpen(true);
-        } else {
-          setPublicVerifyOpen(false);
-        }
-      } catch {
-        // ignore
-      }
-    };
-    syncVerifyFromUrl();
-    window.addEventListener('popstate', syncVerifyFromUrl);
-    return () => window.removeEventListener('popstate', syncVerifyFromUrl);
-  }, []);
-
-  const openPublicVerifyPage = useCallback((code?: string) => {
-    const clean = (code || '').trim().toUpperCase();
-    setPublicVerifyCode(clean);
-    setPublicVerifyOpen(true);
-    try {
-      const nextUrl = clean
-        ? `${window.location.pathname}?verify=${encodeURIComponent(clean)}`
-        : `${window.location.pathname}?verify`;
-      window.history.pushState({}, '', nextUrl);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const closePublicVerifyPage = useCallback(() => {
-    setPublicVerifyOpen(false);
-    try {
-      if (window.location.search.includes('verify')) {
-        window.history.pushState({}, '', window.location.pathname);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Listen to live Trust Wallet / MetaMask account & network switch events (EIP-1193)
-  useEffect(() => {
-    return subscribeEvmWalletEvents(
-      (accounts) => {
-        const nextAddr = accounts[0];
-        if (!nextAddr) return;
-        const current = session?.walletAddress?.toLowerCase();
-        if (current && nextAddr.toLowerCase() !== current) {
-          pushToast({
-            type: 'info',
-            title: t(lang, 'حساب فعال داخل کیف‌پول شما تغییر کرد', 'Active Wallet Account Changed'),
-            detail: t(
-              lang,
-              `حساب جدید شناسایی شد (${nextAddr.slice(0, 6)}…${nextAddr.slice(-4)}). برای تایید مالکیت و همگام‌سازی، اتصال کیف‌پول را باز کنید.`,
-              `New account detected (${nextAddr.slice(0, 6)}…${nextAddr.slice(-4)}). Open Wallet Hub to sign & switch.`
-            ),
+        tickInFlight = true;
+        void apiFetch<{
+          ok: boolean;
+          tradingMode?: 'PAPER' | 'LIVE';
+          balance?: DashboardPayload['balance'];
+          openTrades?: DashboardPayload['openTrades'];
+          dexTrades?: DashboardPayload['dexTrades'];
+          smartCopyPositions?: DashboardPayload['smartCopyPositions'];
+          perpOrders?: DashboardPayload['perpOrders'];
+          totalUnrealizedPnl?: number;
+          liveAccounting?: {
+            freeBalanceUsd: number;
+            lockedMarginUsd: number;
+            unrealizedPnlUsd: number;
+            totalEquityUsd: number;
+            openPositionsCount: number;
+            byMode: Record<'futures' | 'spot' | 'dex' | 'sniper' | 'copy', { openCount: number; lockedUsd: number; unrealizedPnlUsd: number }>;
+          };
+        }>('/api/trading/live-ticks?poll=1')
+          .then((t) => {
+            if (cancelled || !t?.ok) return;
+            const sig = JSON.stringify([
+              t.balance?.free,
+              t.balance?.total,
+              t.liveAccounting?.totalEquityUsd ?? 0,
+              t.totalUnrealizedPnl ?? 0,
+              t.openTrades?.length ?? 0,
+              t.dexTrades?.length ?? 0,
+              t.smartCopyPositions?.length ?? 0,
+              t.perpOrders?.length ?? 0,
+            ]);
+            const hasAny =
+              (t.openTrades?.length ?? 0) > 0 ||
+              (t.dexTrades?.length ?? 0) > 0 ||
+              (t.smartCopyPositions?.length ?? 0) > 0 ||
+              (t.perpOrders?.length ?? 0) > 0;
+            if (!hasAny && sig === lastTickSigRef.current) return;
+            lastTickSigRef.current = sig;
+            setDashboard((prev) => {
+              if (!prev) return prev;
+              const la = t.liveAccounting;
+              const nextPortfolio =
+                prev.portfolioBreakdown && la
+                  ? {
+                      ...prev.portfolioBreakdown,
+                      freeBalanceUsd: la.freeBalanceUsd,
+                      lockedMarginUsd: la.lockedMarginUsd,
+                      unrealizedPnlUsd: la.unrealizedPnlUsd,
+                      totalEquityUsd: la.totalEquityUsd,
+                      openPositionsCount: la.openPositionsCount,
+                      totalOpenCount: la.openPositionsCount,
+                      modes: {
+                        futures: { ...prev.portfolioBreakdown.modes.futures, ...la.byMode.futures },
+                        spot: { ...prev.portfolioBreakdown.modes.spot, ...la.byMode.spot },
+                        dex: { ...prev.portfolioBreakdown.modes.dex, ...la.byMode.dex },
+                        sniper: { ...prev.portfolioBreakdown.modes.sniper, ...la.byMode.sniper },
+                        copy: { ...prev.portfolioBreakdown.modes.copy, ...la.byMode.copy },
+                      },
+                    }
+                  : prev.portfolioBreakdown;
+              const pendingReservedKeep = Math.max(
+                0,
+                Number(prev.capitalSummary?.pendingReservedUsd ?? prev.portfolioBreakdown?.pendingReservedUsd ?? 0)
+              );
+              const nextCapital =
+                prev.capitalSummary && la
+                  ? (() => {
+                      const nextUsedMargin = Number((la.lockedMarginUsd + pendingReservedKeep).toFixed(2));
+                      return {
+                        ...prev.capitalSummary,
+                        walletFreeUsd: la.freeBalanceUsd,
+                        walletTotalUsd: Number((la.freeBalanceUsd + la.lockedMarginUsd).toFixed(2)),
+                        lockedMarginUsd: la.lockedMarginUsd,
+                        pendingReservedUsd: pendingReservedKeep,
+                        usedMarginUsd: nextUsedMargin,
+                        remainingBudgetUsd: Number(
+                          Math.max(
+                            0,
+                            Math.min(
+                              la.freeBalanceUsd - pendingReservedKeep,
+                              prev.capitalSummary.effectiveCapitalUsd - nextUsedMargin
+                            )
+                          ).toFixed(2)
+                        ),
+                      };
+                    })()
+                  : prev.capitalSummary;
+              const nextWallet =
+                prev.walletSummary && la && t.tradingMode === 'PAPER'
+                  ? {
+                      ...prev.walletSummary,
+                      demoBalanceUsd: Number((la.freeBalanceUsd + la.lockedMarginUsd).toFixed(2)),
+                    }
+                  : prev.walletSummary;
+              return {
+                ...prev,
+                balance: t.balance ?? prev.balance,
+                openTrades: t.openTrades ?? prev.openTrades,
+                dexTrades: t.dexTrades ?? prev.dexTrades,
+                smartCopyPositions: t.smartCopyPositions ?? prev.smartCopyPositions,
+                perpOrders: t.perpOrders ?? prev.perpOrders,
+                portfolioBreakdown: nextPortfolio,
+                capitalSummary: nextCapital,
+                walletSummary: nextWallet,
+                stats: {
+                  ...prev.stats,
+                  unrealizedPnl: t.totalUnrealizedPnl ?? prev.stats.unrealizedPnl,
+                },
+              };
+            });
+          })
+          .catch(() => {})
+          .finally(() => {
+            tickInFlight = false;
+            scheduleTick();
           });
-        }
-      },
-      (chainIdHex) => {
-        const nextChain = mapChainIdHexToChain(chainIdHex);
-        pushToast({
-          type: 'info',
-          title: t(lang, `شبکه کیف‌پول به ${nextChain.toUpperCase()} تغییر کرد`, `Wallet Network Switched to ${nextChain.toUpperCase()}`),
-        });
-      }
-    );
-  }, [lang, session?.walletAddress]);
-
-  // Personal Multi-Wallet Activate & Add handlers
-  const handleActivatePersonalWallet = async (wallet: SavedPersonalWallet, forceUpdateBalance = false) => {
-    stateReqSeqRef.current += 1;
-    setStoredWalletAddress(wallet.address);
-    await api.connectWallet({
-      walletAddress: wallet.address,
-      provider: wallet.provider,
-      mainWalletBalanceUsd: wallet.customBalanceUsd,
-      forceUpdateBalance,
-    });
-    await refreshWalletState();
-    const isVerifiedReal = wallet.ownershipStatus === 'verified_owner';
-    if (pendingLiveSwitch && isVerifiedReal) {
-      setPendingLiveSwitch(false);
-      try {
-        const res = await api.updateWalletMode({ executionMode: 'live_vault' });
-        if (res?.session) setSession(res.session);
-        await refreshWalletState();
-        pushToast({
-          type: 'success',
-          title: t(lang, `کیف‌پول «${wallet.label}» متصل و حساب واقعی (Live Vault) فعال شد.`, `"${wallet.label}" verified & Real Live Vault activated.`),
-          detail: t(lang, 'مالکیت با امضای رمزنگاری تایید و موجودی واقعی آن‌چین همگام‌سازی شد.', 'Cryptographic ownership verified & live on-chain balance synced.'),
-        });
-        return;
-      } catch {
-        // fall through to normal toast
-      }
-    }
-    pushToast({
-      type: 'success',
-      title: t(lang, `کیف‌پول «${wallet.label}» فعال شد!`, `Switched to "${wallet.label}"!`),
-      detail: t(lang, 'خزانه هوشمند، ربات‌ها و تاریخچه اختصاصی این کیف‌پول بارگذاری شد.', 'Isolated Smart Vault, bots, and telemetry loaded.'),
-    });
-  };
-
-  const handleAddAndActivatePersonalWallet = async (entry: Omit<SavedPersonalWallet, 'id' | 'addedAt'>) => {
-    const updated = upsertPersonalWallet(personalWallets, entry);
-    setPersonalWallets(updated);
-    const added = updated.find((w) => w.address.toLowerCase() === entry.address.trim().toLowerCase()) || updated[0];
-    if (authUser && entry.address && !isDemoWalletAddress(entry.address) && entry.ownershipStatus === 'verified_owner') {
-      void platformApi
-        .linkWallet({ walletAddress: entry.address, setAsPrimary: true })
-        .then((res) => {
-          if (res?.user) setAuthUser(res.user);
-        })
-        .catch(() => undefined);
-    }
-    await handleActivatePersonalWallet(added, true);
-  };
-
-  const handleRemovePersonalWallet = (id: string) => {
-    const updated = removePersonalWallet(personalWallets, id);
-    setPersonalWallets(updated);
-    pushToast({ type: 'info', title: t(lang, 'کیف‌پول از لیست حذف شد', 'Wallet removed from list') });
-  };
-
-  const activeWalletLabel = useMemo(() => {
-    const addr = session?.walletAddress?.toLowerCase() || '';
-    return personalWallets.find((w) => w.address.toLowerCase() === addr)?.label;
-  }, [personalWallets, session?.walletAddress]);
-
-  const vaultLabel = (v: VaultId) =>
-    v === 'compound'
-      ? t(lang, 'خزانه سود مرکب', 'Compound Vault')
-      : v === 'radar'
-        ? t(lang, 'خزانه رادار دکس‌اسکنر', 'Radar Vault')
-        : t(lang, 'خزانه کپی‌ترید', 'Copy-Trade Vault');
-
-  const handleDepositVault = async (amountUsd: number, vault: VaultId = 'copy') => {
-    try {
-      await api.depositVault(amountUsd, vault);
-      await refreshWalletState();
-      pushToast({
-        type: 'success',
-        title: t(lang, `مبلغ $${amountUsd} به ${vaultLabel(vault)} واریز شد`, `Deposited $${amountUsd} to ${vaultLabel(vault)}`),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در واریز' });
-    }
-  };
-
-  const handleWithdrawVault = async (amountUsd: number, vault: VaultId = 'copy') => {
-    try {
-      await api.withdrawVault(amountUsd, vault);
-      await refreshWalletState();
-      pushToast({
-        type: 'success',
-        title: t(
-          lang,
-          `مبلغ $${amountUsd} از ${vaultLabel(vault)} به کیف‌پول اصلی برگشت`,
-          `Withdrew $${amountUsd} from ${vaultLabel(vault)} to Main Wallet`
-        ),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در برداشت' });
-    }
-  };
-
-  const handleTransferVault = async (fromVault: VaultId, toVault: VaultId, amountUsd: number) => {
-    try {
-      await api.transferVault(fromVault, toVault, amountUsd);
-      await refreshWalletState();
-      pushToast({
-        type: 'success',
-        title: t(
-          lang,
-          `مبلغ $${amountUsd} از ${vaultLabel(fromVault)} به ${vaultLabel(toVault)} منتقل شد`,
-          `Transferred $${amountUsd} from ${vaultLabel(fromVault)} to ${vaultLabel(toVault)}`
-        ),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در انتقال بین خزانه‌ها' });
-    }
-  };
-
-  const handleTriggerTick = async () => {
-    setTickLoading(true);
-    try {
-      const seq = ++stateReqSeqRef.current;
-      const res = await api.triggerBotTick(true);
-      if (seq === stateReqSeqRef.current) {
-        setSession(res.session);
-        setRules(res.rules);
-        setPositions(res.positions);
-        setEvents(res.events);
-      }
-      if (soundEnabled && (res.tick.triggeredEvents > 0 || res.tick.newEntries > 0)) playSoftChime();
-      pushToast({
-        type: 'success',
-        title: t(lang, `چرخه ربات در ${res.tick.latencyMs}ms اجرا شد`, `Autonomous Tick Executed (${res.tick.latencyMs}ms)`),
-        detail: t(
-          lang,
-          `${res.tick.checkedPositions} پوزیشن رصد شد · ${res.tick.newEntries} ورود جدید · ${res.tick.triggeredEvents} رویداد SL/TP`,
-          `Checked ${res.tick.checkedPositions} positions · ${res.tick.newEntries} new entries · ${res.tick.triggeredEvents} SL/TP hits`
-        ),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در اجرای تیک' });
-    } finally {
-      setTickLoading(false);
-    }
-  };
-
-  const handleSaveCopyRule = async (payload: Record<string, unknown>) => {
-    try {
-      const res = await api.saveCopyRule(payload);
-      await refreshWalletState();
-      setSelectedTrader(null);
-      setTab('wallet');
-      pushToast({
-        type: 'success',
-        title: t(lang, `کپی‌ترید ${res.rule.traderName} استارت خورد!`, `24/7 Copy-Trade Active for ${res.rule.traderName}!`),
-        detail: t(
-          lang,
-          `سقف بودجه اختصاصی: $${res.rule.allocatedBudgetUsd} · ربات ابری حتی با اینترنت خاموش فعال است.`,
-          `Strict cap: $${res.rule.allocatedBudgetUsd} · Cloud engine runs 24/7 even when offline.`
-        ),
-      });
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'SUBSCRIPTION_REQUIRED') {
-        setSubModalOpen(true);
-        pushToast({ type: 'warn', title: e.message });
-      } else {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در ذخیره استراتژی' });
-      }
-    }
-  };
-
-  const handleActivateSmartBundle = async (
-    allocations: Array<{
-      trader: SmartTrader;
-      budgetUsd: number;
-      perTradeUsd: number;
-      slValue: number;
-      tp1: number;
-      tp2: number;
-      tp3: number;
-    }>
-  ) => {
-    let created = 0;
-    for (const item of allocations) {
-      await api.saveCopyRule({
-        traderId: item.trader.id,
-        traderName: item.trader.name,
-        traderAddress: item.trader.address,
-        chain: item.trader.chain,
-        allocatedBudgetUsd: item.budgetUsd,
-        perTradeMode: 'fixed_usd',
-        perTradeValue: item.perTradeUsd,
-        tpslUnit: 'percent',
-        slValue: item.slValue,
-        tp1Target: item.tp1,
-        tp1SellPct: 40,
-        tp2Target: item.tp2,
-        tp2SellPct: 35,
-        tp3Target: item.tp3,
-        tp3SellPct: 25,
-        trailingSlEnabled: true,
-        autoBreakevenAfterTp1: true,
-        exitMode: 'hybrid',
-        antiRugMinScore: 68,
-        speedTier: 'fast',
-        executionMode: session?.executionMode || 'paper',
-      });
-      created += 1;
-    }
-    await refreshWalletState();
-    setTab('wallet');
-    if (soundEnabled) playSoftChime();
-    pushToast({
-      type: 'success',
-      title: t(lang, `سبد هوشمند ${created} تریدر با موفقیت فعال شد!`, `Smart ${created}-Trader Bundle Activated!`),
-      detail: t(lang, 'بودجه به‌صورت خودکار بین تریدرهای ضد-MEV تقسیم و ربات‌ها روشن شدند.', 'Capital auto-diversified across verified Anti-MEV traders.'),
-    });
-  };
-
-  const handleUpdatePositionTpSl = async (
-    positionId: string,
-    patch: {
-      slValue?: number;
-      tp1Target?: number;
-      tp2Target?: number;
-      tp3Target?: number;
-      trailingSlEnabled?: boolean;
-      autoBreakevenAfterTp1?: boolean;
-      moveSlToBreakevenNow?: boolean;
-    }
-  ) => {
-    try {
-      await api.updatePositionTpSl(positionId, patch);
-      await refreshWalletState();
-      pushToast({
-        type: 'success',
-        title: patch.moveSlToBreakevenNow
-          ? t(lang, 'پوزیشن با موفقیت ریسک‌فری شد (SL = نقطه ورود)', 'Position Moved to Risk-Free Breakeven!')
-          : t(lang, 'سطوح جدید SL / 3-TP روی پوزیشن اعمال شد', 'Updated Live SL / 3-TP Levels'),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در ویرایش پوزیشن' });
-    }
-  };
-
-  const handleToggleRule = async (rule: CopyRule) => {
-    const next = rule.status === 'active' ? 'paused' : 'active';
-    try {
-      await api.toggleCopyRuleStatus(rule.id, next);
-      await refreshWalletState();
-      pushToast({
-        type: 'info',
-        title:
-          next === 'active'
-            ? t(lang, `ربات ${rule.traderName} فعال شد`, `Resumed ${rule.traderName}`)
-            : t(lang, `ربات ${rule.traderName} متوقف شد`, `Paused ${rule.traderName}`),
-      });
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'SUBSCRIPTION_REQUIRED') {
-        setSubModalOpen(true);
-        pushToast({ type: 'warn', title: e.message });
-      } else {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در تغییر وضعیت ربات' });
-      }
-    }
-  };
-
-  const handleEditRule = async (rule: CopyRule) => {
-    try {
-      const res = await api.getTraderDetail(rule.traderId);
-      setStrategyTarget({ trader: res.trader, existingRule: rule, simPrefill: null });
-    } catch {
-      pushToast({ type: 'error', title: t(lang, 'اطلاعات تریدر بارگذاری نشد', 'Could not load trader') });
-    }
-  };
-
-  const handleDeleteRule = async (ruleId: string) => {
-    await api.deleteCopyRule(ruleId);
-    await refreshWalletState();
-    pushToast({ type: 'info', title: t(lang, 'ربات کپی‌ترید حذف شد', 'Copy-trade rule deleted') });
-  };
-
-  const handleBulkSetRulesStatus = async (status: 'active' | 'paused') => {
-    try {
-      const res = await api.bulkSetCopyRulesStatus(status);
-      if (res.session) setSession(res.session);
-      setRules(res.rules);
-      await refreshWalletState();
-      pushToast({
-        type: status === 'active' ? 'success' : 'info',
-        title:
-          status === 'active'
-            ? t(lang, `همه ${res.updatedCount} ربات کپی‌ترید با یک کلیک روشن شدند ✓`, `Enabled all ${res.updatedCount} copy bots ✓`)
-            : t(lang, `همه ${res.updatedCount} ربات کپی‌ترید متوقف شدند`, `Paused all ${res.updatedCount} copy bots`),
-      });
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'SUBSCRIPTION_REQUIRED') {
-        setSubModalOpen(true);
-        pushToast({ type: 'warn', title: e.message });
-      } else {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در تغییر وضعیت ربات‌ها' });
-      }
-    }
-  };
-
-  const handleFollowTraderAi = async (trader: SmartTrader) => {
-    try {
-      const vaultBal = Math.max(
-        20,
-        (session?.copyVaultBalanceUsd ?? session?.vaultBalanceUsd ?? 0) +
-          (session?.mainWalletBalanceUsd ?? 0) * 0.25
-      );
-      let allocatedBudgetUsd = Math.max(15, Math.min(250, Math.round(vaultBal * 0.22)));
-      let perTradeValue = Math.max(5, Math.round(allocatedBudgetUsd * 0.3));
-      let maxOpenPositions = 3;
-      let slValue = Math.max(10, Math.min(20, Math.round((trader.maxDrawdownPct || 16) * 0.85)));
-      let tp1Target = 22;
-      let tp1SellPct = 40;
-      let tp2Target = 50;
-      let tp2SellPct = 35;
-      let tp3Target = 100;
-      let tp3SellPct = 25;
-      let exitMode: 'hybrid' | 'custom_tpsl' | 'mirror_sell' = 'hybrid';
-      let antiRugMinScore = 68;
-      let maxSlippagePct = session?.defaultSlippagePct ?? 1.5;
-      let maxEntryDeviationPct = 6;
-      let trailingSlEnabled = true;
-      let autoBreakevenAfterTp1 = true;
-
-      try {
-        const opt = await api.aiOptimizeTrader(trader.id, 30);
-        const st = opt?.strategy;
-        if (st) {
-          allocatedBudgetUsd = Math.max(5, Math.round(st.allocatedBudgetUsd || allocatedBudgetUsd));
-          perTradeValue = Math.max(2, Math.min(allocatedBudgetUsd, Math.round(st.perTradeValue || perTradeValue)));
-          maxOpenPositions = Math.max(1, Math.min(5, Math.round(st.maxOpenPositions || maxOpenPositions)));
-          slValue = Math.max(4, Math.min(35, Math.round(st.slValue || slValue)));
-          tp1Target = Math.max(5, Math.round(st.tp1Target || tp1Target));
-          tp1SellPct = Math.max(10, Math.round(st.tp1SellPct || tp1SellPct));
-          tp2Target = Math.max(tp1Target + 10, Math.round(st.tp2Target || tp2Target));
-          tp2SellPct = Math.max(10, Math.round(st.tp2SellPct || tp2SellPct));
-          tp3Target = Math.max(tp2Target + 15, Math.round(st.tp3Target || tp3Target));
-          tp3SellPct = Math.max(5, Math.round(st.tp3SellPct || tp3SellPct));
-          exitMode = st.exitMode || exitMode;
-          antiRugMinScore = Math.max(35, Math.min(95, Math.round(st.antiRugMinScore || antiRugMinScore)));
-          maxSlippagePct = Number(st.maxSlippagePct || maxSlippagePct);
-          maxEntryDeviationPct = Number(st.maxEntryDeviationPct || maxEntryDeviationPct);
-          trailingSlEnabled = Boolean(st.trailingSlEnabled ?? true);
-          autoBreakevenAfterTp1 = Boolean(st.autoBreakevenAfterTp1 ?? true);
-        } else if (opt?.bestConfig) {
-          allocatedBudgetUsd = Math.max(15, Math.min(Math.round(vaultBal * 0.45), Math.round(opt.bestConfig.allocatedBudgetUsd || allocatedBudgetUsd)));
-          perTradeValue = Math.max(5, Math.min(allocatedBudgetUsd, Math.round(opt.bestConfig.perTradeValue || perTradeValue)));
-          slValue = Math.max(10, Math.min(25, Math.round(opt.bestConfig.slValue || slValue)));
-          tp1Target = Math.max(15, Math.round(opt.bestConfig.tp1?.target || tp1Target));
-          tp2Target = Math.max(tp1Target + 12, Math.round(opt.bestConfig.tp2?.target || tp2Target));
-          tp3Target = Math.max(tp2Target + 20, Math.round(opt.bestConfig.tp3?.target || tp3Target));
-          trailingSlEnabled = Boolean(opt.bestConfig.trailingSlEnabled ?? true);
-          autoBreakevenAfterTp1 = Boolean(opt.bestConfig.autoBreakevenAfterTp1 ?? true);
-        }
-      } catch {
-        // Smart heuristic AI fallback already initialized above
-      }
-
-      await api.saveCopyRule({
-        traderId: trader.id,
-        traderName: trader.name,
-        traderAddress: trader.address,
-        chain: trader.chain,
-        allocatedBudgetUsd,
-        perTradeMode: 'fixed_usd',
-        perTradeValue,
-        maxOpenPositions,
-        tpslUnit: 'percent',
-        slValue,
-        tp1Target,
-        tp1SellPct,
-        tp2Target,
-        tp2SellPct,
-        tp3Target,
-        tp3SellPct,
-        trailingSlEnabled,
-        autoBreakevenAfterTp1,
-        exitMode,
-        maxSlippagePct,
-        maxEntryDeviationPct,
-        antiRugMinScore,
-        speedTier: session?.antiMevProtection ? 'anti_mev' : 'fast',
-        executionMode: session?.executionMode || 'paper',
-      });
-      await refreshWalletState();
-      if (soundEnabled) playSoftChime();
-      pushToast({
-        type: 'success',
-        title: t(lang, `${trader.name} با تنظیمات هوشمند AI دنبال شد.`, `AI-Followed ${trader.name}.`),
-        detail: t(
-          lang,
-          `بودجه $${allocatedBudgetUsd} · معامله $${perTradeValue} · SL -${slValue}% · TP +${tp1Target}%/+${tp2Target}%/+${tp3Target}% · برای ویرایش روی «تنظیمات» کلیک کنید.`,
-          `Budget $${allocatedBudgetUsd} · Trade $${perTradeValue} · SL -${slValue}% · TP +${tp1Target}%/+${tp2Target}%/+${tp3Target}%`
-        ),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در دنبال کردن تریدر' });
-    }
-  };
-
-  const handleUnfollowTrader = async (rule: CopyRule, trader: SmartTrader) => {
-    try {
-      await api.deleteCopyRule(rule.id);
-      await refreshWalletState();
-      pushToast({
-        type: 'info',
-        title: t(lang, `${trader.name} با موفقیت ترک شد`, `Unfollowed ${trader.name}`),
-        detail: t(
-          lang,
-          'دیگر معامله جدیدی از این تریدر کپی نمی‌شود. پوزیشن‌های باز فعلی همچنان زیر نظر SL/TP هستند.',
-          'No new entries will be copied. Existing open positions remain protected by SL/TP.'
-        ),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در ترک کردن تریدر' });
-    }
-  };
-
-  const handleQuickScalp = async (payload: Record<string, unknown>) => {
-    try {
-      const res = await api.quickScalp(payload);
-      await refreshWalletState();
-      setTab('wallet');
-      pushToast({
-        type: 'success',
-        title: t(
-          lang,
-          `خرید سریع ${res.position.tokenSymbol} با موفقیت انجام شد (${res.latencyMs}ms)`,
-          `Quick Scalp ${res.position.tokenSymbol} Opened (${res.latencyMs}ms)`
-        ),
-        detail: t(
-          lang,
-          `امتیاز امنیت تاییدشده: ${res.securityScore}/100 · مدیریت SL و ۳ حد سود فعال شد.`,
-          `Verified safety: ${res.securityScore}/100 · Auto SL & 3-TP armed.`
-        ),
-      });
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'SUBSCRIPTION_REQUIRED') {
-        setSubModalOpen(true);
-        pushToast({ type: 'warn', title: e.message });
-      } else {
-        pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خرید مسدود یا ناموفق شد' });
-      }
-      throw e;
-    }
-  };
-
-  const handleClosePosition = async (posId: string, pct: number) => {
-    try {
-      await api.closePosition(posId, pct);
-      await refreshWalletState();
-      pushToast({
-        type: 'success',
-        title: t(lang, `فروش ${pct}% پوزیشن انجام و مبلغ به خزانه برگشت`, `Sold ${pct}% & returned funds to Vault`),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در فروش' });
-    }
-  };
-
-  const handleCloseAllPositions = async (filter: 'all' | 'profitable' | 'losing' = 'all') => {
-    try {
-      const res = await api.closeAllPositions(filter);
-      await refreshWalletState();
-      const filterLabelFa =
-        filter === 'profitable'
-          ? 'معاملات سودده'
-          : filter === 'losing'
-            ? 'معاملات ضررده'
-            : 'همه پوزیشن‌های باز';
-      const filterLabelEn =
-        filter === 'profitable'
-          ? 'profitable positions'
-          : filter === 'losing'
-            ? 'losing positions'
-            : 'all open positions';
-      pushToast({
-        type: res.closedCount > 0 ? 'success' : 'info',
-        title:
-          res.closedCount > 0
-            ? t(
-                lang,
-                `${res.closedCount} معامله از «${filterLabelFa}» بسته شد و $${res.returnedUsd} به خزانه برگشت`,
-                `Closed ${res.closedCount} ${filterLabelEn} ($${res.returnedUsd} returned to Vault)`
-              )
-            : t(lang, `هیچ معامله‌ای در دسته «${filterLabelFa}» باز نبود.`, `No open ${filterLabelEn} found.`),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در بستن پوزیشن‌ها' });
-    }
-  };
-
-  const handleConsolidatePositions = async () => {
-    try {
-      const res = await api.consolidatePositions();
-      await refreshWalletState();
-      pushToast({
-        type: 'success',
-        title: t(
-          lang,
-          `${res.absorbedPositions} پوزیشن تکراری در ${res.mergedGroups} توکن با میانگین قیمت ادغام شد ✓`,
-          `Merged ${res.absorbedPositions} duplicate positions into ${res.mergedGroups} tokens ✓`
-        ),
-      });
-    } catch (e) {
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در ادغام پوزیشن‌ها' });
-    }
-  };
-
-  const handleEmergencyKill = async (closeAllOpen = false) => {
-    setKillBusy(true);
-    try {
-      const res = await api.engageKillSwitch(closeAllOpen);
-      await refreshWalletState();
-      setKillModalOpen(false);
-      pushToast({
-        type: 'warn',
-        title: t(lang, 'توقف اضطراری (Kill Switch) فعال شد!', 'Emergency Kill Switch Activated!'),
-        detail: t(
-          lang,
-          `${res.pausedRules} ربات متوقف و کلید نشست باطل شد${res.closedPositions > 0 ? ` · ${res.closedPositions} پوزیشن بسته شد` : ''}.`,
-          `${res.pausedRules} bots paused & session key revoked${res.closedPositions > 0 ? ` · ${res.closedPositions} positions closed` : ''}.`
-        ),
-      });
-    } finally {
-      setKillBusy(false);
-    }
-  };
-
-  const handleUpdateMode = async (
-    patch: {
-      executionMode?: ExecutionMode;
-      autoLoopEnabled?: boolean;
-      sessionKeyActive?: boolean;
-      dailyLossLimitUsd?: number;
-      antiMevProtection?: boolean;
-      defaultSlippagePct?: number;
-    } & Partial<WalletGuardrails>
-  ) => {
-    // MANDATORY RULES & ENGINE CONSENT GATE:
-    // Never turn ON the autonomous bot unless the user has explicitly read & accepted the rules!
-    if (
-      patch.autoLoopEnabled === true &&
-      !patch.botTermsAccepted &&
-      !session?.botTermsAccepted
-    ) {
-      setBotConsentOpen(true);
-      pushToast({
-        type: 'info',
-        title: t(
-          lang,
-          'ابتدا قوانین را تایید و موتور فعال ربات را انتخاب کنید',
-          'Read & Accept Rules + Select Bot Engine First'
-        ),
-      });
-      return;
-    }
-
-    // STRICT REAL ACCOUNT WALLET GATE:
-    // Refuse silently switching to Real (live_vault) unless the active wallet is a cryptographically verified real wallet!
-    if (
-      patch.executionMode === 'live_vault' &&
-      (!isRealPersonalWallet(personalWallets, session?.walletAddress) ||
-        session?.ownershipStatus !== 'verified_owner')
-    ) {
-      setPendingLiveSwitch(true);
-      setConnectModalTab('list');
-      setConnectOpen(true);
-      pushToast({
-        type: 'warn',
-        title: t(
-          lang,
-          'تایید امضای کیف‌پول واقعی الزامی است',
-          'Cryptographic Wallet Ownership Proof Required'
-        ),
-        detail: t(
-          lang,
-          'برای ورود به حالت «حساب واقعی (Real)» باید کیف‌پول واقعی (Trust Wallet / MetaMask / Phantom) متصل و پیام احراز مالکیت (بدون کارمزد) امضا شده باشد.',
-          'Real Live mode requires a signed real wallet (Trust Wallet / MetaMask / Phantom). Connect & sign below.'
-        ),
-      });
-      return;
-    }
-    applyOptimisticSessionPatch(patch);
-    let res: { session: WalletSessionState };
-    try {
-      res = await api.updateWalletMode(patch);
-    } catch (e) {
-      await refreshWalletState(true);
-      if (e instanceof ApiError && e.code === 'SUBSCRIPTION_REQUIRED') {
-        setSubModalOpen(true);
-        pushToast({ type: 'warn', title: e.message });
-        return;
-      }
-      pushToast({ type: 'error', title: e instanceof Error ? e.message : 'خطا در بروزرسانی حالت' });
-      return;
-    }
-    if (res?.session) applyOptimisticSessionPatch(res.session);
-    await refreshWalletState(true);
-    if (
-      patch.dailyLossLimitUsd !== undefined ||
-      patch.antiMevProtection !== undefined ||
-      patch.defaultSlippagePct !== undefined ||
-      patch.duplicateTokenPolicy !== undefined ||
-      patch.maxPerTokenExposurePct !== undefined ||
-      patch.maxPerTokenExposureUsd !== undefined ||
-      patch.maxTotalOpenPositions !== undefined ||
-      patch.minFreeVaultReservePct !== undefined ||
-      patch.postSlCooldownMinutes !== undefined ||
-      patch.maxEntryChasePct1h !== undefined ||
-      patch.autoJournalOnClose !== undefined
-    ) {
-      pushToast({
-        type: 'success',
-        title: t(lang, 'تنظیمات ریسک و همپوشانی ۲۴/۷ ذخیره شد', '24/7 Risk & Overlap Guardrails Saved'),
-      });
-    } else if (patch.executionMode) {
-      pushToast({
-        type: 'info',
-        title:
-          patch.executionMode === 'live_vault'
-            ? t(lang, 'حالت خزانه واقعی (Smart Vault) فعال شد', 'Switched to Live Smart Vault Mode')
-            : t(lang, 'حالت تمرین زنده (Paper Vault) فعال شد', 'Switched to Live Paper Mode'),
-      });
-    } else if (patch.autoLoopEnabled !== undefined) {
-      pushToast({
-        type: patch.autoLoopEnabled ? 'success' : 'info',
-        title: patch.autoLoopEnabled
-          ? t(lang, 'موتور ۲۴/۷ ابری روشن شد!', '24/7 Autonomous Cloud Engine Started!')
-          : t(lang, 'موتور ۲۴/۷ و همه ربات‌های فعال موقتاً متوقف شدند', '24/7 Engine & Active Bots Safely Paused'),
-        detail: patch.autoLoopEnabled
-          ? t(lang, 'اگر ربات‌های کپی‌ترید متوقف هستند، با یک کلیک روی «روشن کردن همه» آن‌ها را فعال کنید.', 'If copy bots are paused, use the 1-click "Enable All Bots" button to resume them together.')
-          : t(lang, 'برای بازگشت سریع هنگام روشن کردن مجدد، دکمه ۱ کلیکی «روشن کردن همه» در دسترس است.', 'When turning back ON, use the 1-click "Enable All Bots" button to resume all together.'),
-      });
-    }
-  };
-
-  const handleExportBackup = async () => {
-    try {
-      const serverRes = await api.exportWalletBackup();
-      const snapshot = {
-        ...serverRes.backup,
-        clientWallets: personalWallets,
-        clientAlerts: alerts,
-      };
-      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `dollarino-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      pushToast({
-        type: 'success',
-        title: t(lang, 'بکاپ کامل JSON (خزانه، ربات‌ها، ژورنال و لیست امنیتی) ذخیره شد', 'Full JSON Backup Downloaded'),
-      });
-    } catch {
-      const fallback = {
-        app: 'Dollarino Wallet',
-        exportedAt: new Date().toISOString(),
-        clientWallets: personalWallets,
-        clientAlerts: alerts,
-        session,
-      };
-      const blob = new Blob([JSON.stringify(fallback, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `dollarino-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-  };
-
-  const handleImportBackup = async (rawJson: string) => {
-    try {
-      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
-      const walletsArr = (parsed.clientWallets ?? parsed.wallets) as SavedPersonalWallet[] | undefined;
-      if (Array.isArray(walletsArr) && walletsArr.length > 0) {
-        savePersonalWallets(walletsArr);
-        setPersonalWallets(walletsArr);
-      }
-      const alertsArr = (parsed.clientAlerts ?? parsed.alerts) as PriceAlertRule[] | undefined;
-      if (Array.isArray(alertsArr)) {
-        setAlerts(alertsArr);
-      }
-      if (parsed.schema || parsed.session || parsed.rules || parsed.journalEntries) {
-        await api.restoreWalletBackup(parsed);
-        await refreshWalletState();
-      } else if (parsed.guardrails && typeof parsed.guardrails === 'object') {
-        await handleUpdateMode(parsed.guardrails as Partial<WalletGuardrails>);
-      }
-      pushToast({
-        type: 'success',
-        title: t(lang, 'بکاپ کامل با موفقیت بازیابی و همگام‌سازی شد!', 'Full Backup Restored Successfully!'),
-      });
-    } catch {
-      pushToast({
-        type: 'error',
-        title: t(lang, 'فرمت فایل JSON نامعتبر است', 'Invalid JSON backup file'),
-      });
-    }
-  };
-
-  const handleToggleGlobalBot = () => {
-    if (!session) return;
-    if (!session.autoLoopEnabled && !session.botTermsAccepted) {
-      setBotConsentOpen(true);
-      return;
-    }
-    void handleUpdateMode({
-      autoLoopEnabled: !session.autoLoopEnabled,
-      sessionKeyActive: !session.autoLoopEnabled ? true : session.sessionKeyActive,
-    });
-  };
-
-  const handleConfirmBotConsentAndStart = async (engines: SelectedBotEngines) => {
-    setBotConsentBusy(true);
-    try {
-      const nowIso = new Date().toISOString();
-      await handleUpdateMode({
-        botTermsAccepted: true,
-        botTermsAcceptedAt: nowIso,
-        activeTradingEngines: engines,
-        autoLoopEnabled: true,
-        sessionKeyActive: true,
-      });
-
-      // Keep Radar & Compound toggles aligned with user's chosen engines
-      try {
-        await api.updateRadarSettings({ enabled: engines.dexRadar });
-      } catch {
-        // non-fatal
-      }
-      if (engines.compound && session?.compoundStrategy) {
-        const cs = session.compoundStrategy;
-        const enableCopy = engines.copyTrade ? true : cs.enabledOnCopyTrade;
-        const enableRadar = engines.dexRadar ? true : cs.enabledOnDexRadar;
-        if (!cs.enabledOnCopyTrade && !cs.enabledOnDexRadar) {
-          try {
-            await api.updateCompoundStrategy({
-              enabledOnCopyTrade: enableCopy || !engines.dexRadar,
-              enabledOnDexRadar: enableRadar,
-            });
-          } catch {
-            // non-fatal
-          }
-        }
-      }
-      await refreshWalletState(true);
-      setBotConsentOpen(false);
-    } finally {
-      setBotConsentBusy(false);
-    }
-  };
-
-  const handleToggleTradingEngine = async (
-    engine: 'copyTrade' | 'dexRadar' | 'compound',
-    next: boolean
-  ) => {
-    if (!session) return;
-    if (next && !session.botTermsAccepted) {
-      setBotConsentOpen(true);
-      pushToast({
-        type: 'info',
-        title: t(
-          lang,
-          'برای فعال‌سازی موتور ربات ابتدا متن قوانین را تایید کنید',
-          'Please accept the rules before activating a bot engine'
-        ),
-      });
-      return;
-    }
-    const current = session.activeTradingEngines ?? {
-      copyTrade: true,
-      dexRadar: Boolean(session.radarSettings?.enabled),
-      compound: Boolean(
-        session.compoundStrategy?.enabledOnCopyTrade ||
-          session.compoundStrategy?.enabledOnDexRadar
-      ),
+      }, delayMs);
     };
-    const updated = { ...current, [engine]: next };
-    await handleUpdateMode({ activeTradingEngines: updated });
-    if (engine === 'dexRadar') {
-      try {
-        await api.updateRadarSettings({ enabled: next });
-      } catch {
-        // non-fatal
-      }
-    } else if (engine === 'compound') {
-      try {
-        await api.updateCompoundStrategy({
-          enabledOnCopyTrade: next ? updated.copyTrade || !updated.dexRadar : false,
-          enabledOnDexRadar: next ? updated.dexRadar : false,
-        });
-      } catch {
-        // non-fatal
-      }
-    }
-    await refreshWalletState(true);
-    pushToast({
-      type: next ? 'success' : 'info',
-      title: t(
-        lang,
-        `موتور ${engine === 'copyTrade' ? 'کپی‌ترید' : engine === 'dexRadar' ? 'رادار دکس' : 'سود مرکب'} ${next ? 'فعال شد ✓' : 'خاموش شد'}`,
-        `${engine === 'copyTrade' ? 'Copy-Trade' : engine === 'dexRadar' ? 'DEX Radar' : 'Compound'} engine ${next ? 'enabled ✓' : 'disabled'}`
-      ),
-    });
+    scheduleTick();
+
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void apiFetch<DashboardPayload>('/api/trading/dashboard?lite=1')
+        .then((d) => {
+          if (d.iranRate?.usdtIrt) setLiveUsdtIrt(d.iranRate.usdtIrt, d.iranRate.source);
+          setDashboard((prev) =>
+            prev && (d.charts?.equityCurve?.length ?? 0) <= 2 && (prev.charts?.equityCurve?.length ?? 0) > 2
+              ? { ...d, charts: prev.charts, mixerSnapshot: d.mixerSnapshot ?? prev.mixerSnapshot }
+              : d
+          );
+        })
+        .catch(() => {});
+    }, 120_000);
+    return () => {
+      cancelled = true;
+      if (tickTimer) clearTimeout(tickTimer);
+      clearInterval(iv);
+    };
+  }, [user]);
+
+  // Public Tether/Toman rate polling while unauthenticated (logged-in users already receive iranRate via /dashboard?lite=1)
+  useEffect(() => {
+    if (user) return;
+    const pollRate = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void apiFetch<{ usdtIrt?: number; usdtIrr?: number; source?: string }>('/api/public/usdt-irt-rate')
+        .then((r) => {
+          if (r?.usdtIrt && r.usdtIrt >= 30_000) {
+            setLiveUsdtIrt(r.usdtIrt, r.source);
+          }
+        })
+        .catch(() => {});
+    };
+    const rateIv = setInterval(pollRate, 90_000);
+    return () => clearInterval(rateIv);
+  }, [user]);
+
+  const handleLogout = async () => {
+    await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setStoredToken(null);
+    setUser(null);
+    setDashboard(null);
+    setPublicScreen('landing');
   };
 
-  const handleToggleAutoGuardian = useCallback(
-    async (enabled: boolean) => {
-      await handleUpdateMode({ aiAutoGuardianEnabled: enabled });
-    },
-    [handleUpdateMode]
-  );
-
-  const handleConfigureFullAccountAi = useCallback(
-    async (riskProfile: AiCompoundRiskProfile = 'balanced') => {
-      try {
-        mutationLockUntilRef.current = Date.now() + 4500;
-        const res = await api.configureFullAccountWithAi(riskProfile);
-        if (res.session) applyOptimisticSessionPatch(res.session);
-        await refreshWalletState(true);
-        pushToast({
-          type: 'success',
-          title: t(
-            lang,
-            'تنظیم کامل کل حساب بر اساس موجودی با هوش مصنوعی اعمال شد ✓',
-            'Full Account AI Configuration applied ✓'
-          ),
-          detail: lang === 'fa' ? res.summaryFa : res.summaryEn,
-        });
-        return res;
-      } catch (e) {
-        pushToast({
-          type: 'error',
-          title: e instanceof Error ? e.message : 'Account AI configuration failed',
-        });
-        return null;
-      }
-    },
-    [applyOptimisticSessionPatch, lang, pushToast, refreshWalletState]
-  );
-
-  const handleOpenTraderByIdOrAddr = async (idOrAddr: string) => {
+  const handleTopbarStartStop = async () => {
+    if (!dashboard) return;
+    const prevState = dashboard.config.bot_state;
+    const running = prevState.startsWith('RUNNING');
+    const modeSelected =
+      dashboard.tradingModeSelected === true || Number(dashboard.config.trading_mode_selected ?? 0) === 1;
+    const riskAccepted = Boolean(dashboard.riskTermsAcceptedAt || user?.risk_terms_accepted_at);
+    if (!running && (!modeSelected || !riskAccepted)) {
+      setActiveTab('overview');
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('dollarino:require-risk-terms'));
+      }, 60);
+      return;
+    }
+    let parsedEngines: string[] = [];
     try {
-      const res = await api.getTraderDetail(idOrAddr);
-      if (res.trader) {
-        setSelectedTrader(res.trader);
-        setTab('traders');
-      }
+      const raw = dashboard.config.active_engines_json ? JSON.parse(dashboard.config.active_engines_json) : [];
+      if (Array.isArray(raw)) parsedEngines = raw.filter((x) => typeof x === 'string');
     } catch {
-      pushToast({ type: 'error', title: t(lang, 'اطلاعات کیف‌پول پیدا نشد', 'Wallet not found') });
+      parsedEngines = [];
+    }
+    if (!running && parsedEngines.length === 0) {
+      setActiveTab('overview');
+      pushFloatingToast(
+        lang === 'fa'
+          ? 'همه موتورها به‌صورت پیش‌فرض خاموش هستند؛ لطفاً ابتدا در پیشخوان حداقل یک موتور را انتخاب و روشن کنید.'
+          : 'All engines start OFF by default. Please select and enable at least one engine in Overview first.',
+        'warn',
+        5000
+      );
+      return;
+    }
+    const optimisticState = running ? 'STOPPED' : dashboard.config.trading_mode === 'LIVE' ? 'RUNNING_LIVE' : 'RUNNING_PAPER';
+    setDashboard((cur) => (cur ? { ...cur, config: { ...cur.config, bot_state: optimisticState } } : cur));
+    try {
+      if (running) {
+        await apiFetch('/api/trading/bot/stop', { method: 'POST', body: JSON.stringify({ settleOpen: false }) });
+        pushFloatingToast(
+          lang === 'fa' ? '⏸ ربات معاملاتی متوقف شد' : '⏸ Trading bot stopped',
+          'warn'
+        );
+      } else {
+        await apiFetch('/api/trading/bot/start', {
+          method: 'POST',
+          body: JSON.stringify({
+            scanScope: dashboard.config.scan_scope || 'ALL_MARKET',
+            activeEngines: parsedEngines,
+            acceptRiskTerms: true,
+          }),
+        });
+        pushFloatingToast(
+          lang === 'fa' ? 'ربات معاملاتی با موفقیت روشن شد' : 'Trading bot is now active',
+          'success'
+        );
+      }
+      await loadSessionAndDashboard();
+    } catch (err) {
+      setDashboard((cur) => (cur ? { ...cur, config: { ...cur.config, bot_state: prevState } } : cur));
+      if (err instanceof ApiError && err.status === 403) {
+        setActiveTab('overview');
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('dollarino:require-risk-terms'));
+        }, 60);
+        pushFloatingToast(err.message, 'warn');
+      } else if (err instanceof ApiError && err.status === 402) {
+        pushFloatingToast(
+          err.message ||
+            (lang === 'fa'
+              ? 'حساب واقعی نیازمند تسویه کارمزد ۳٪ سودهای قبلی است (دمو رایگان است).'
+              : 'Live mode requires settling overdue 3% profit-share fees (Demo stays free).'),
+          'warn'
+        );
+        setActiveTab('pricing');
+      } else {
+        pushFloatingToast(err instanceof Error ? err.message : 'Action failed', 'error');
+      }
     }
   };
 
-  const openPositionsCount = positions.filter((p) => p.status === 'open').length;
-  const activeRulesCount = rules.filter((r) => r.status === 'active').length;
-  const activeAlertsCount = alerts.filter((a) => !a.triggered).length;
+  const handleKillSwitch = async () => {
+    await apiFetch('/api/trading/bot/kill-switch', { method: 'POST' });
+    await loadSessionAndDashboard();
+  };
 
-  if (publicVerifyOpen) {
-    return (
-      <TomanProvider>
-        <Suspense
-          fallback={
-            <div className="min-h-screen app-shell grid place-items-center p-6 text-xs font-bold text-dim">
-              {t(lang, 'در حال بارگذاری سامانه استعلام عمومی...', 'Loading Public Verification Portal...')}
-            </div>
+  const handleDirectConnectWallet = useCallback(async () => {
+    setWalletConnecting(true);
+    setTwModalError(null);
+    try {
+      const res = await connectAndPersistAllTrustWallets();
+      await loadSessionAndDashboard();
+      setTwModalOpen(false);
+      setAcademyOpen(false);
+      pushFloatingToast(
+        lang === 'fa'
+          ? `کیف‌پول Trust Wallet به تمام شبکه‌ها متصل شد: ${res.connectedFamilies.join(' + ')}`
+          : `Trust Wallet connected across all chains: ${res.connectedFamilies.join(' + ')}`,
+        'success',
+        5500
+      );
+      setActiveTab('dex');
+    } catch (e) {
+      const code = e instanceof Error ? e.message : '';
+      if (code === 'USER_REJECTED') {
+        pushFloatingToast(
+          lang === 'fa'
+            ? 'درخواست اتصال در کیف‌پول تایید نشد؛ برای اتصال دوباره دکمه ولت را بزنید.'
+            : 'Wallet connection request was rejected. Tap Wallet to retry.',
+          'warn',
+          5000,
+          { label: lang === 'fa' ? 'مدیریت Trust Wallet' : 'Trust Wallet', onClick: () => setActiveTab('dex') }
+        );
+        setTwModalError(
+          lang === 'fa'
+            ? 'اتصال توسط کاربر لغو شد — دکمه «اتصال افزونه مرورگر» یا «باز کردن Trust Wallet» را بزنید.'
+            : 'Connection was canceled — retry browser wallet or open Trust Wallet App.'
+        );
+      } else {
+        try {
+          const handoff = await requestTrustWalletDappHandoff();
+          setTwHandoff(handoff);
+          const mobile = isMobileWalletPlatform();
+          setTwMobileLaunched(mobile);
+          setTwModalOpen(true);
+          if (mobile) {
+            launchTrustWalletUrl(handoff.universalLink, handoff.deepLink);
           }
-        >
-          <PublicVerifyPage
-            initialCode={publicVerifyCode}
-            lang={lang}
-            onToggleLang={toggleLang}
-            onBackToApp={closePublicVerifyPage}
-          />
-        </Suspense>
-      </TomanProvider>
-    );
-  }
+        } catch (handoffErr) {
+          setTwHandoff(null);
+          setTwMobileLaunched(false);
+          setTwModalError(handoffErr instanceof Error ? handoffErr.message : 'Unable to start Trust Wallet link');
+          setTwModalOpen(true);
+        }
+      }
+    } finally {
+      setWalletConnecting(false);
+    }
+  }, [lang, loadSessionAndDashboard]);
 
-  if (screenView === 'landing') {
+  // Auto-connect ALL chains when opened via Trust Wallet DApp handoff (`?tw_autoconnect=1`)
+  useEffect(() => {
+    if (!user) return;
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('tw_autoconnect') !== '1') return;
+
+    qp.delete('tw_autoconnect');
+    const qs = qp.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    setAcademyOpen(false);
+
+    let cancelled = false;
+    void (async () => {
+      setWalletConnecting(true);
+      await new Promise((r) => setTimeout(r, 260));
+      if (cancelled) return;
+      try {
+        const res = await connectAndPersistAllTrustWallets();
+        if (cancelled) return;
+        await loadSessionAndDashboard();
+        pushFloatingToast(
+          lang === 'fa'
+            ? `تمامی آدرس‌های کیف‌پول Trust Wallet متصل شد: ${res.connectedFamilies.join(' + ')}`
+            : `Trust Wallet connected across all chains: ${res.connectedFamilies.join(' + ')}`,
+          'success',
+          5500
+        );
+        setActiveTab('dex');
+      } catch {
+        if (!cancelled) setActiveTab('dex');
+      } finally {
+        if (!cancelled) setWalletConnecting(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, lang, loadSessionAndDashboard]);
+
+  const handleChangeMarketType = useCallback(async (nextMkt: 'SPOT' | 'FUTURES') => {
+    setMarketType(nextMkt);
+    const mkts = await apiFetch<{ markets: ExchangeMarket[] }>(`/api/trading/markets?marketType=${nextMkt}`).catch(() => ({ markets: [] }));
+    if (mkts.markets.length) setMarkets(mkts.markets);
+  }, []);
+
+  const openTerminalWithSymbol = (
+    sym?: string,
+    mkt?: 'SPOT' | 'FUTURES',
+    overlay?: import('./lib/types').TerminalTradeOverlay | null
+  ) => {
+    if (sym) setTerminalSymbol(sym);
+    if (overlay !== undefined) setTerminalTradeOverlay(overlay);
+    else if (sym) setTerminalTradeOverlay(null);
+    if (mkt && mkt !== marketType) void handleChangeMarketType(mkt);
+    setActiveTab('terminal');
+  };
+
+  const openMarketsWithSymbol = (sym: string) => {
+    setTerminalSymbol(sym);
+    setMarketFocusSymbol(sym);
+    setMarketFocusNonce((n) => n + 1);
+    setActiveTab('markets');
+  };
+
+  if (verifyCardId) {
     return (
-      <TomanProvider>
-        <Suspense
-          fallback={
-            <div className="min-h-screen app-shell grid place-items-center p-6 text-xs font-bold text-dim">
-              {t(lang, 'در حال بارگذاری صفحه معرفی...', 'Loading Dollarino Wallet...')}
-            </div>
-          }
-        >
-          <LandingPage
-            lang={lang}
-            theme={theme}
-            user={authUser}
-            tickerItems={tickerItems}
-            onToggleLang={toggleLang}
-            onToggleTheme={toggleTheme}
-            onEnterDemo={enterAppScreen}
-            onOpenAuth={(mode = 'login') => openAuthScreen(mode)}
-            onOpenSubscribe={() => setSubModalOpen(true)}
-            onOpenAdmin={() => setScreenView('admin')}
-          />
-        </Suspense>
-        <SubscriptionModal
-          open={subModalOpen}
+      <Suspense fallback={<AppSplashLoader lang={lang} stage="card" />}>
+        <VerifyCardPage
+          cardId={verifyCardId}
           lang={lang}
-          user={authUser}
-          connectedWalletAddress={session?.walletAddress}
-          onClose={() => setSubModalOpen(false)}
-          onOpenAuth={() => {
-            setSubModalOpen(false);
-            openAuthScreen('register');
-          }}
-          onSubscribed={() => {
-            void refreshAuthUser();
-            pushToast({
-              type: 'success',
-              title: t(lang, 'اشتراک ویژه با موفقیت فعال شد!', 'Pro Subscription Activated!'),
-            });
+          onBackHome={() => {
+            window.history.pushState({}, '', '/');
+            setVerifyCardId(null);
           }}
         />
-        <ToastHost toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))} />
-      </TomanProvider>
+      </Suspense>
     );
   }
 
-  if (screenView === 'auth') {
+  if (!authChecked) {
+    return <AppSplashLoader lang={lang} stage="auth" />;
+  }
+
+  const isAdminSession = Boolean(
+    user && (user.role?.toLowerCase() === 'owner' || user.role?.toLowerCase() === 'admin')
+  );
+  const maintenanceBlocked = Boolean(
+    siteMaintenance?.enabled && !isAdminSession && !maintenanceAdminBypass
+  );
+
+  if (maintenanceBlocked) {
+    const isFa = lang === 'fa';
     return (
-      <TomanProvider>
-        <Suspense
-          fallback={
-            <div className="min-h-screen app-shell grid place-items-center p-6 text-xs font-bold text-dim">
-              {t(lang, 'در حال بارگذاری صفحه ورود...', 'Loading Authentication...')}
-            </div>
-          }
-        >
+      <div
+        dir={isFa ? 'rtl' : 'ltr'}
+        className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-canvas text-main relative overflow-hidden"
+      >
+        <div className="max-w-lg w-full panel rounded-3xl p-6 sm:p-8 border border-amber-500/35 shadow-2xl space-y-5 text-center relative z-10">
+          <div className="w-16 h-16 rounded-3xl bg-amber-500/15 border border-amber-500/35 text-amber-400 grid place-items-center mx-auto shadow-lg">
+            <Wrench className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 text-loss text-[11px] font-black border border-rose-500/30">
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>{isFa ? 'حالت تعمیرات و بروزرسانی' : 'Scheduled Maintenance Mode'}</span>
+            </span>
+            <h1 className="font-display font-black text-xl sm:text-2xl text-main">
+              {isFa ? siteMaintenance?.titleFa : siteMaintenance?.titleEn}
+            </h1>
+            <p className="text-xs sm:text-sm text-sub leading-relaxed whitespace-pre-line">
+              {isFa ? siteMaintenance?.messageFa : siteMaintenance?.messageEn}
+            </p>
+            {siteMaintenance?.eta && (
+              <div className="surface-soft rounded-2xl px-4 py-2.5 border hairline text-xs font-bold text-amber-400 inline-block">
+                {isFa ? 'زمان تخمینی بازگشت: ' : 'Estimated Return: '}
+                <span>{siteMaintenance.eta}</span>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={async () => {
+                await checkSiteStatus();
+                await loadSessionAndDashboard();
+              }}
+              className="px-4 py-2.5 rounded-xl btn-cobalt text-xs font-black inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{isFa ? 'بررسی مجدد وضعیت سایت' : 'Check Status Again'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetLang(isFa ? 'en' : 'fa')}
+              className="px-3.5 py-2.5 rounded-xl surface-soft border hairline text-xs font-bold text-main"
+            >
+              {isFa ? 'English' : 'فارسی'}
+            </button>
+          </div>
+          <div className="pt-3 border-t hairline flex flex-wrap items-center justify-between gap-2 text-[11px] text-dim">
+            {user ? (
+              <button type="button" onClick={() => void handleLogout()} className="hover:text-loss font-bold">
+                {isFa ? `خروج از حساب (${user.username})` : `Sign out (${user.username})`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMaintenanceAdminBypass(true);
+                  setAuthMode('login');
+                  setPublicScreen('auth');
+                }}
+                className="inline-flex items-center gap-1 hover:text-brand font-bold"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>{isFa ? 'ورود مدیر / ادمین' : 'Admin Sign In'}</span>
+              </button>
+            )}
+            <span dir="ltr" className="font-mono-num">Dollarino {APP_VERSION}</span>
+          </div>
+        </div>
+        <FloatingToastHost dir={isFa ? 'rtl' : 'ltr'} />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <Suspense fallback={<AppSplashLoader lang={lang} stage="auth" />}>
+        {publicScreen === 'landing' ? (
+          <LandingPage
+            lang={lang}
+            setLang={handleSetLang}
+            look={look}
+            onToggleDaylight={handleToggleDaylight}
+            onGoAuth={(mode) => {
+              setAuthMode(mode);
+              setPublicScreen('auth');
+            }}
+            onOpenSupport={() => setSupportOpen(true)}
+          />
+        ) : (
           <AuthPage
             lang={lang}
-            theme={theme}
-            initialMode={authInitialMode}
-            reasonMessage={authReason}
-            onToggleLang={toggleLang}
-            onToggleTheme={toggleTheme}
-            onBack={() => {
-              setAuthReason(null);
-              setScreenView('landing');
-            }}
-            onSuccess={(user: AuthUserProfile, options) => {
-              setAuthUser(user);
-              syncServerLinkedWallets(user);
-              void refreshWalletState(true);
-              setAuthReason(null);
-              try {
-                localStorage.setItem('dollarino_entered_app_v1', '1');
-              } catch {
-                // ignore
-              }
-              const goAdmin =
-                Boolean(options?.isOwnerBootstrap) ||
-                (pendingAdminAfterAuthRef.current && (user.role === 'owner' || user.role === 'admin'));
-              pendingAdminAfterAuthRef.current = false;
-              if (goAdmin) {
-                setScreenView('admin');
-              } else {
-                setScreenView('app');
-              }
-              pushToast({
-                type: 'success',
-                title: t(lang, `خوش آمدید ${user.displayName}!`, `Welcome ${user.displayName}!`),
-                detail:
-                  user.authProvider === 'wallet' && !user.emailVerified
-                    ? t(
-                        lang,
-                        'برای امنیت و بازیابی بین دستگاه‌ها، می‌توانید از تنظیمات ← حساب کاربری ایمیل و تلگرام خود را هم تایید کنید.',
-                        'Tip: Complete Email OTP, Telegram, or Password recovery in Settings -> Account Security.'
-                      )
-                    : undefined,
-              });
+            setLang={handleSetLang}
+            isLight={look === 'paper'}
+            onToggleDaylight={handleToggleDaylight}
+            initialMode={authMode}
+            initial2faToken={pending2faToken}
+            externalError={authError}
+            onBack={
+              isSidePanelEmbed
+                ? undefined
+                : () => {
+                    setPending2faToken(null);
+                    setPublicScreen('landing');
+                  }
+            }
+            onSuccess={() => {
+              setPending2faToken(null);
+              return loadSessionAndDashboard();
             }}
           />
+        )}
         </Suspense>
-        <ToastHost toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))} />
-      </TomanProvider>
+        {supportOpen && (
+          <Suspense fallback={null}>
+            <SupportModal
+              open={supportOpen}
+              lang={lang}
+              authenticated={false}
+              onClose={() => setSupportOpen(false)}
+              onGoToAuth={() => {
+                setSupportOpen(false);
+                setAuthMode('login');
+                setPublicScreen('auth');
+              }}
+            />
+          </Suspense>
+        )}
+        {publicScreen === 'landing' && (
+          <FloatingAiChat
+            lang={lang}
+            authenticated={false}
+            onGoAuth={() => {
+              setAuthMode('login');
+              setPublicScreen('auth');
+            }}
+          />
+        )}
+        <FloatingToastHost dir={lang === 'fa' ? 'rtl' : 'ltr'} />
+      </>
     );
   }
 
-  if (screenView === 'admin' && authUser && (authUser.role === 'owner' || authUser.role === 'admin')) {
+  if ((user.role === 'owner' || user.role === 'admin') && Boolean(user.must_change_credentials)) {
     return (
-      <TomanProvider>
-        <Suspense
-          fallback={
-            <div className="min-h-screen app-shell grid place-items-center p-6 text-xs font-bold text-dim">
-              {t(lang, 'در حال بارگذاری پنل مدیریت...', 'Loading Admin Panel...')}
-            </div>
-          }
-        >
-          <AdminPage
-            lang={lang}
-            currentUser={authUser}
-            onBack={() => setScreenView('app')}
-            onRequireReauth={() =>
-              openAuthScreen(
-                'login',
-                t(lang, 'برای باز کردن پنل مدیریت، لطفاً دوباره وارد حساب مدیر شوید.', 'Please sign in again to access Admin Panel.'),
-                true
-              )
-            }
-          />
-        </Suspense>
-        <ToastHost toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))} />
-      </TomanProvider>
+      <Suspense fallback={<AppSplashLoader lang={lang} stage="desk" />}>
+        <AdminSecuritySetupGate
+          lang={lang}
+          user={user}
+          onCompleted={(updated) => {
+            setUser(updated);
+            setActiveTab('admin');
+            void loadSessionAndDashboard();
+          }}
+          onLogout={handleLogout}
+        />
+      </Suspense>
+    );
+  }
+
+  if (Number(user.profile_completed ?? 1) === 0) {
+    return (
+      <Suspense fallback={<AppSplashLoader lang={lang} stage="desk" />}>
+        <CompleteProfileGate
+          lang={lang}
+          user={user}
+          onCompleted={(updated) => {
+            setUser(updated);
+            void loadSessionAndDashboard();
+          }}
+          onLogout={handleLogout}
+        />
+      </Suspense>
+    );
+  }
+
+  if (!dashboard) {
+    return (
+      <>
+        <AppSplashLoader
+          lang={lang}
+          stage="desk"
+          error={authError || null}
+          onRetry={() => void loadSessionAndDashboard()}
+          onBack={() => void handleLogout()}
+        />
+        {supportOpen && (
+          <Suspense fallback={null}>
+            <SupportModal
+              open={supportOpen}
+              lang={lang}
+              authenticated={Boolean(user)}
+              onClose={() => setSupportOpen(false)}
+            />
+          </Suspense>
+        )}
+        <FloatingAiChat
+          lang={lang}
+          authenticated={Boolean(user)}
+          onNavigate={setActiveTab}
+        />
+      </>
     );
   }
 
   return (
-    <TomanProvider>
-      <AppShell
-        lang={lang}
-        dark={theme === 'cosmic'}
-        page={tab}
-        walletAddress={session?.walletAddress || getStoredWalletAddress()}
-        walletLabel={activeWalletLabel}
-        isWalletConnected={isRealPersonalWallet(personalWallets, session?.walletAddress)}
-        walletsCount={personalWallets.length}
-        alertsCount={activeAlertsCount}
-        vaultBalanceUsd={session?.vaultBalanceUsd ?? 0}
-        activeRulesCount={activeRulesCount}
-        openPositionsCount={openPositionsCount}
-        autoLoopEnabled={session?.autoLoopEnabled ?? false}
-        activeEngineSummary={
-          session
-            ? t(
-                lang,
-                `موتور: ${[
-                  (session.activeTradingEngines?.copyTrade ?? true) ? 'کپی' : null,
-                  (session.activeTradingEngines?.dexRadar ?? Boolean(session.radarSettings?.enabled)) ? 'رادار' : null,
-                  (session.activeTradingEngines?.compound ?? Boolean(session.compoundStrategy?.enabledOnCopyTrade || session.compoundStrategy?.enabledOnDexRadar)) ? 'مرکب' : null,
-                ].filter(Boolean).join('+') || 'خاموش'}`,
-                `Engine: ${[
-                  (session.activeTradingEngines?.copyTrade ?? true) ? 'Copy' : null,
-                  (session.activeTradingEngines?.dexRadar ?? Boolean(session.radarSettings?.enabled)) ? 'Radar' : null,
-                  (session.activeTradingEngines?.compound ?? Boolean(session.compoundStrategy?.enabledOnCopyTrade || session.compoundStrategy?.enabledOnDexRadar)) ? 'Compound' : null,
-                ].filter(Boolean).join('+') || 'None'}`
-              )
-            : undefined
-        }
-        executionMode={session?.executionMode || 'paper'}
-        hideBalances={hideBalances}
-        tickerItems={tickerItems}
-        headerAdminSlot={
-          authUser && (authUser.role === 'owner' || authUser.role === 'admin') ? (
+    <>
+    <Layout
+      lang={lang}
+      setLang={handleSetLang}
+      currentLook={look}
+      onSelectLook={handleSelectLook}
+      uiMode={isSidePanelEmbed ? 'simple' : uiMode}
+      onToggleUiMode={isSidePanelEmbed ? undefined : handleSetUiMode}
+      activeTab={activeTab}
+      setActiveTab={setActiveTab}
+      user={user}
+      entitlement={dashboard.entitlement}
+      botState={dashboard.config.bot_state}
+      tradingMode={dashboard.config.trading_mode}
+      activeExchangeLabel={dashboard.activeExchange?.label || dashboard.activeExchange?.provider || 'Exchange'}
+      freeBalance={dashboard.balance.free || '0'}
+      markets={markets}
+      openTradesCount={
+        dashboard.openTrades.length +
+        (dashboard.dexTrades?.filter((d) => d.status === 'OPEN').length || 0) +
+        (dashboard.smartCopyPositions?.filter((p) => p.status === 'OPEN').length || 0) +
+        (dashboard.perpOrders?.filter((o) => o.status !== 'CLOSED' && o.status !== 'CANCELLED').length || 0)
+      }
+      recentSignalsCount={dashboard.recentSignals.length}
+      onStartStop={handleTopbarStartStop}
+      onKillSwitch={handleKillSwitch}
+      onSelectSymbolForTerminal={openTerminalWithSymbol}
+      onSelectSymbolForMarket={openMarketsWithSymbol}
+      onRefresh={loadSessionAndDashboard}
+      onOpenSupport={() => setSupportOpen(true)}
+      onOpenAcademy={() => setAcademyOpen(true)}
+      onDirectConnectWallet={handleDirectConnectWallet}
+      walletConnecting={walletConnecting}
+      onLogout={handleLogout}
+    >
+      <Suspense fallback={<AppInlineTabLoader lang={lang} />}>
+      {activeTab === 'overview' && (
+        <OverviewPage
+          lang={lang}
+          uiMode={isSidePanelEmbed ? 'simple' : uiMode}
+          onToggleUiMode={isSidePanelEmbed ? undefined : handleSetUiMode}
+          user={user}
+          data={dashboard}
+          markets={markets}
+          onNavigate={setActiveTab}
+          onSelectTerminalSymbol={openTerminalWithSymbol}
+          onRefresh={loadSessionAndDashboard}
+          onOpenAcademy={() => setAcademyOpen(true)}
+          onUpgradeUser={(u) => setUser(u)}
+        />
+      )}
+      {activeTab === 'aichat' && (
+        <AiChatPage
+          lang={lang}
+          data={dashboard}
+          onRefresh={loadSessionAndDashboard}
+          onNavigate={setActiveTab}
+          onSelectSymbolForTerminal={openTerminalWithSymbol}
+        />
+      )}
+      {activeTab === 'myai' && (
+        <MyAiPage
+          lang={lang}
+          hasPaidPlan={Boolean(dashboard.entitlement?.hasPaidPlan)}
+          onNavigate={setActiveTab}
+          onRefresh={loadSessionAndDashboard}
+        />
+      )}
+      {activeTab === 'dex' && (
+        <DexTrustPage
+          lang={lang}
+          user={user}
+          onUserRefresh={loadSessionAndDashboard}
+          onNavigate={setActiveTab}
+        />
+      )}
+      {activeTab === 'terminal' && (
+        <TerminalPage
+          lang={lang}
+          uiMode={isSidePanelEmbed ? 'simple' : uiMode}
+          onToggleUiMode={isSidePanelEmbed ? undefined : handleSetUiMode}
+          symbol={terminalSymbol}
+          setSymbol={setTerminalSymbol}
+          tradeOverlay={terminalTradeOverlay}
+          onClearTradeOverlay={() => setTerminalTradeOverlay(null)}
+          marketType={marketType}
+          onChangeMarketType={handleChangeMarketType}
+          data={dashboard}
+          markets={markets}
+          onRefresh={loadSessionAndDashboard}
+        />
+      )}
+      {activeTab === 'markets' && (
+        <MarketsPage
+          lang={lang}
+          uiMode={isSidePanelEmbed ? 'simple' : uiMode}
+          markets={markets}
+          iranRate={dashboard.iranRate?.usdtIrt}
+          marketType={marketType}
+          walletEvmAddress={user.trust_wallet_address}
+          focusSymbol={marketFocusSymbol}
+          focusNonce={marketFocusNonce}
+          onClearFocus={() => setMarketFocusSymbol(null)}
+          onChangeMarketType={handleChangeMarketType}
+          onTradeSymbol={(sym) => openTerminalWithSymbol(sym, marketType)}
+          onRefresh={loadSessionAndDashboard}
+        />
+      )}
+      {activeTab === 'radar' && (
+        <RadarLabPage
+          lang={lang}
+          data={dashboard}
+          markets={markets}
+          onTradeSymbol={(sym) => openTerminalWithSymbol(sym)}
+          onRefresh={loadSessionAndDashboard}
+        />
+      )}
+      {activeTab === 'vaults' && (
+        <UnifiedVaultAndCouncilPage
+          lang={lang}
+          onOpenTerminalSymbol={openTerminalWithSymbol}
+        />
+      )}
+      {activeTab === 'copy' && (
+        <CopyConnectPage
+          lang={lang}
+          uiMode={uiMode}
+          isAdmin={user.role === 'owner' || user.role === 'admin'}
+          user={user}
+          data={dashboard}
+          entitlement={dashboard.entitlement}
+          onNavigate={setActiveTab}
+          onRefresh={loadSessionAndDashboard}
+        />
+      )}
+      {activeTab === 'portfolio' && (
+        <PortfolioPage
+          lang={lang}
+          iranRate={dashboard.iranRate?.usdtIrt}
+          data={dashboard}
+          onOpenTerminal={openTerminalWithSymbol}
+          onRefresh={loadSessionAndDashboard}
+        />
+      )}
+      {activeTab === 'services' && (
+        <ServicesPage
+          lang={lang}
+          uiMode={isSidePanelEmbed ? 'simple' : uiMode}
+          onToggleUiMode={isSidePanelEmbed ? undefined : handleSetUiMode}
+          currentLook={look}
+          onToggleDaylight={handleToggleDaylight}
+          user={user}
+          data={dashboard}
+          onNavigate={setActiveTab}
+          onUpdateUser={(u) => setUser(u)}
+          onRefresh={loadSessionAndDashboard}
+          onOpenSupport={() => setSupportOpen(true)}
+          onLogout={handleLogout}
+        />
+      )}
+      {activeTab === 'card' && (
+        <WeeklyCardPage
+          lang={lang}
+          username={user.username || user.email.split('@')[0] || 'Trader'}
+          data={dashboard}
+        />
+      )}
+      {activeTab === 'pricing' && (
+        <SubscriptionPage lang={lang} user={user} onRefreshDashboard={loadSessionAndDashboard} onNavigate={setActiveTab} />
+      )}
+      {activeTab === 'faq' && <FaqPage lang={lang} />}
+      {activeTab === 'admin' && (user.role.toUpperCase() === 'ADMIN' || user.role.toUpperCase() === 'OWNER') && (
+        Boolean(user.totp_enabled) ? (
+          <AdminPage lang={lang} currentUser={user} onUserUpdated={() => void loadSessionAndDashboard()} />
+        ) : (
+          <div className="panel rounded-3xl p-6 max-w-xl mx-auto text-center space-y-4">
+            <h2 className="text-lg font-black text-main">
+              {lang === 'fa' ? 'فعال‌سازی الزامی تایید دوعاملی (2FA) ادمین' : 'Mandatory Admin 2FA Required'}
+            </h2>
+            <p className="text-xs text-sub leading-relaxed">
+              {lang === 'fa'
+                ? 'برای حفاظت دائمی از پنل مدیریت و خزانه، دسترسی ادمین فقط با فعال بودن Google Authenticator (2FA) مجاز است.'
+                : 'To protect admin controls and treasury operations, Google Authenticator 2FA must remain enabled for Admin/Owner accounts.'}
+            </p>
             <button
               type="button"
-              onClick={() => setScreenView('admin')}
-              title={t(lang, 'ورود به پنل مدیریت سایت', 'Open Site Admin Panel')}
-              className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-500/50 text-amber-600 dark:text-amber-300 text-[11px] font-black transition cursor-pointer shrink-0"
+              onClick={() => setActiveTab('services')}
+              className="btn-gold px-5 py-2.5 rounded-xl text-xs font-black"
             >
-              <Shield className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xs:inline sm:inline">{t(lang, 'پنل مدیر', 'Admin')}</span>
+              {lang === 'fa' ? 'تنظیم و فعال‌سازی 2FA در حساب کاربری' : 'Configure 2FA in Account Security'}
             </button>
-          ) : null
+          </div>
+        )
+      )}
+      </Suspense>
+    </Layout>
+    {supportOpen && (
+      <Suspense fallback={null}>
+        <SupportModal
+          open={supportOpen}
+          lang={lang}
+          authenticated
+          onClose={() => setSupportOpen(false)}
+        />
+      </Suspense>
+    )}
+    {academyOpen && (
+      <Suspense fallback={null}>
+        <OnboardingAcademyModal
+          open={academyOpen}
+          lang={lang}
+          user={user}
+          initialExecMode={dashboard.config.trade_execution_mode === 'AUTO' ? 'AUTO' : 'MANUAL_CONFIRM'}
+          onClose={() => setAcademyOpen(false)}
+          onDone={loadSessionAndDashboard}
+        />
+      </Suspense>
+    )}
+    <FloatingAiChat
+      lang={lang}
+      authenticated
+      activeTab={activeTab}
+      currentSymbol={terminalSymbol}
+      tradingMode={dashboard.config.trading_mode}
+      freeBalanceUsd={Number(dashboard.balance.free || 0)}
+      defaultLeverage={Number(dashboard.config.max_leverage || 5)}
+      onNavigate={setActiveTab}
+      onSelectSymbolForTerminal={openTerminalWithSymbol}
+      onRefresh={loadSessionAndDashboard}
+    />
+    {installOpen && (
+      <Suspense fallback={null}>
+        <PwaInstallModal
+          lang={lang}
+          onClose={() => {
+            setInstallOpen(false);
+            const qp = new URLSearchParams(window.location.search);
+            if (qp.has('install')) {
+              qp.delete('install');
+              const qs = qp.toString();
+              window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+            }
+          }}
+        />
+      </Suspense>
+    )}
+    <QuickLauncherModal
+      action={quickAction}
+      lang={lang}
+      dashboard={dashboard}
+      onToggleBot={handleTopbarStartStop}
+      onKillSwitch={handleKillSwitch}
+      onNavigate={(t) => setActiveTab(t)}
+      onClose={() => {
+        setQuickAction(null);
+        const qp = new URLSearchParams(window.location.search);
+        if (qp.has('quick')) {
+          qp.delete('quick');
+          const qs = qp.toString();
+          window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
         }
-        sidebarUserSlot={
-          <div className="surface-soft rounded-2xl p-2.5 border border-[var(--glass-border)] space-y-1.5">
-            <div className="flex items-center justify-between gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  if (authUser) {
-                    setSelectedTrader(null);
-                    setSettingsSection('root');
-                    setTab('vault');
-                  } else {
-                    setAuthInitialMode('login');
-                    setScreenView('auth');
+      }}
+    />
+    {twModalOpen && (
+      <Suspense fallback={null}>
+        <TrustWalletDirectModal
+          open={twModalOpen}
+          lang={lang}
+          handoff={twHandoff}
+          mobileLaunched={twMobileLaunched}
+          busyRetry={walletConnecting}
+          errorText={twModalError}
+          onRetryInjected={handleDirectConnectWallet}
+          onConnected={async () => {
+            await loadSessionAndDashboard();
+            setTwModalOpen(false);
+            setAcademyOpen(false);
+            pushFloatingToast(
+              lang === 'fa'
+                ? 'کیف‌پول Trust Wallet همگام‌سازی و متصل شد!'
+                : 'Trust Wallet synced and connected!',
+              'success',
+              5500
+            );
+            setActiveTab('dex');
+          }}
+          onGoToWalletPage={() => {
+            setTwModalOpen(false);
+            setActiveTab('dex');
+          }}
+          onClose={() => setTwModalOpen(false)}
+        />
+      </Suspense>
+    )}
+    {isAdminSession && siteMaintenance?.enabled && (
+      <div
+        dir={lang === 'fa' ? 'rtl' : 'ltr'}
+        className="fixed bottom-4 start-4 z-[95] max-w-sm rounded-2xl bg-rose-600 text-white px-3.5 py-2.5 shadow-xl border border-rose-300/40 flex items-center justify-between gap-3 text-xs"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <Wrench className="w-4 h-4 shrink-0" />
+          <span className="font-black truncate">
+            {lang === 'fa' ? 'سایت در حالت تعمیرات است (فقط ادمین)' : 'Maintenance Mode Active (Admin Only)'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('admin')}
+          className="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 font-black shrink-0"
+        >
+          {lang === 'fa' ? 'مدیریت' : 'Manage'}
+        </button>
+      </div>
+    )}
+    {(() => {
+      const activePopup = dashboard?.pendingPopups?.[0];
+      if (!activePopup) return null;
+      const isFa = lang === 'fa';
+      const sev = String(activePopup.severity || 'INFO').toUpperCase();
+      const sevStyle =
+        sev === 'URGENT'
+          ? {
+              border: 'border-rose-500/45',
+              badge: 'bg-rose-500/20 text-rose-400 border-rose-500/35',
+              iconBg: 'bg-rose-500/15 text-rose-400',
+              Icon: ShieldAlert,
+            }
+          : sev === 'WARNING'
+            ? {
+                border: 'border-amber-500/45',
+                badge: 'bg-amber-500/20 text-amber-400 border-amber-500/35',
+                iconBg: 'bg-amber-500/15 text-amber-400',
+                Icon: AlertTriangle,
+              }
+            : sev === 'SUCCESS'
+              ? {
+                  border: 'border-emerald-500/45',
+                  badge: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/35',
+                  iconBg: 'bg-emerald-500/15 text-emerald-400',
+                  Icon: CheckCircle2,
+                }
+              : sev === 'MAINTENANCE'
+                ? {
+                    border: 'border-violet-500/45',
+                    badge: 'bg-violet-500/20 text-violet-300 border-violet-500/35',
+                    iconBg: 'bg-violet-500/15 text-violet-300',
+                    Icon: Wrench,
                   }
-                }}
-                className="flex-1 flex items-center gap-2 text-start px-1.5 py-1 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer min-w-0"
-              >
-                {authUser ? (
-                  <>
-                    <span className="relative shrink-0">
-                      {authUser.telegramPhotoUrl ? (
-                        <img
-                          src={authUser.telegramPhotoUrl}
-                          alt={authUser.displayName}
-                          className="w-7 h-7 rounded-full object-cover border border-[#2AABEE]/50"
-                        />
-                      ) : (
-                        <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#2AABEE] to-[#1A73E8] text-white text-[10px] font-black grid place-items-center">
-                          {(authUser.displayName || 'D').slice(0, 2).toUpperCase()}
-                        </span>
-                      )}
-                      <span className="absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[var(--panel-solid)]" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-black text-main truncate">{authUser.displayName}</span>
-                      {(authUser.username || authUser.telegramUsername) && (
-                        <span className="block text-[9.5px] font-bold text-[#229ED9] dark:text-sky-400 truncate" dir="ltr">
-                          @{authUser.username || authUser.telegramUsername}
-                        </span>
-                      )}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-[11px] font-black truncate">{t(lang, 'ورود / ثبت‌نام', 'Sign In / Up')}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSubModalOpen(true)}
-                className="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-black cursor-pointer shrink-0"
-              >
-                {authUser?.activeSubscription ? 'VIP ✓' : t(lang, 'اشتراک', 'PRO')}
-              </button>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setScreenView('landing')}
-                className="flex-1 px-2 py-1 rounded-lg surface-soft border border-[var(--glass-border)] text-[10px] font-bold text-sub hover:text-main cursor-pointer"
-              >
-                {t(lang, 'معرفی و داکیومنت', 'Landing & Docs')}
-              </button>
-              {authUser && (authUser.role === 'owner' || authUser.role === 'admin') && (
+                : {
+                    border: 'border-sky-500/45',
+                    badge: 'bg-sky-500/20 text-sky-400 border-sky-500/35',
+                    iconBg: 'bg-sky-500/15 text-sky-400',
+                    Icon: Info,
+                  };
+      const PopupIcon = sevStyle.Icon;
+      const canDismiss = activePopup.dismissible !== 0;
+      const title = isFa ? activePopup.title_fa : activePopup.title_en || activePopup.title_fa;
+      const body = isFa ? activePopup.body_fa : activePopup.body_en || activePopup.body_fa;
+      return (
+        <div
+          dir={isFa ? 'rtl' : 'ltr'}
+          className="fixed inset-0 z-[115] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className={`max-w-md w-full panel rounded-3xl p-5 sm:p-6 border ${sevStyle.border} shadow-2xl space-y-4 tab-enter`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={`w-11 h-11 rounded-2xl ${sevStyle.iconBg} grid place-items-center shrink-0`}>
+                  <PopupIcon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border ${sevStyle.badge}`}>
+                    <Sparkles className="w-3 h-3" />
+                    <span>{sev}</span>
+                  </span>
+                  <h3 className="text-sm sm:text-base font-black text-main mt-1">{title}</h3>
+                </div>
+              </div>
+              {canDismiss && (
                 <button
                   type="button"
-                  onClick={() => setScreenView('admin')}
-                  className="px-2 py-1 rounded-lg bg-blue-500/15 text-blue-600 dark:text-sky-300 text-[10px] font-black cursor-pointer"
+                  disabled={popupAckBusy}
+                  onClick={() => void acknowledgePopup(activePopup)}
+                  className="w-8 h-8 rounded-xl surface-soft border hairline grid place-items-center text-dim hover:text-main shrink-0"
+                  aria-label="Close"
                 >
-                  {t(lang, 'پنل مدیر', 'Admin')}
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
-          </div>
-        }
-        onNavigate={(nextTab) => {
-          setSelectedTrader(null);
-          if (nextTab === 'vault') setSettingsSection('root');
-          setTab(nextTab);
-        }}
-        onToggleTheme={toggleTheme}
-        onToggleLang={toggleLang}
-        onToggleHideBalances={() => setHideBalances((v) => !v)}
-        onOpenConnect={() => {
-          setConnectModalTab('list');
-          setConnectOpen(true);
-        }}
-        onOpenAlerts={() => setAlertsOpen(true)}
-        onOpenCommandPalette={() => setPaletteOpen(true)}
-        onToggleBot={handleToggleGlobalBot}
-        onChangeExecutionMode={(mode) => void handleUpdateMode({ executionMode: mode })}
-        onKillSwitch={() => setKillModalOpen(true)}
-        onSelectTickerItem={() => {
-          setSelectedTrader(null);
-          setTab('radar');
-        }}
-      >
-        <Suspense
-          fallback={
-            <div className="panel rounded-[28px] p-10 text-center text-xs font-bold text-dim">
-              {t(lang, 'در حال بارگذاری...', 'Loading...')}
-            </div>
-          }
-        >
-        {!session ? (
-          <div className="panel rounded-[28px] p-12 text-center space-y-3">
-            <img src="/logo-sm.webp" alt="Dollarino" className="w-16 h-16 mx-auto animate-float" />
-            <div className="text-sm font-black text-main">
-              {t(lang, 'در حال همگام‌سازی کیف‌پول هوشمند دلارینو...', 'Syncing Dollarino Smart Wallet...')}
+
+            <p className="text-xs sm:text-sm text-sub leading-relaxed whitespace-pre-line">{body}</p>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t hairline">
+              {activePopup.cta_label_fa && activePopup.cta_route && (
+                <button
+                  type="button"
+                  disabled={popupAckBusy}
+                  onClick={() => void acknowledgePopup(activePopup, activePopup.cta_route)}
+                  className="px-4 py-2 rounded-xl btn-cobalt text-xs font-black inline-flex items-center gap-1.5"
+                >
+                  <span>{activePopup.cta_label_fa}</span>
+                  {isFa ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={popupAckBusy}
+                onClick={() => void acknowledgePopup(activePopup)}
+                className="px-4 py-2 rounded-xl btn-emerald text-xs font-black inline-flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{isFa ? 'متوجه شدم' : 'Got it'}</span>
+              </button>
             </div>
           </div>
-        ) : selectedTrader ? (
-          <TraderDetailPage
-            lang={lang}
-            trader={selectedTrader}
-            isFollowed={rules.some((r) => r.traderId === selectedTrader.id)}
-            existingRule={rules.find((r) => r.traderId === selectedTrader.id) || null}
-            onBack={() => setSelectedTrader(null)}
-            onStartCopyWithConfig={(trader, simPrefill) =>
-              setStrategyTarget({
-                trader,
-                existingRule: rules.find((r) => r.traderId === trader.id) || null,
-                simPrefill,
-              })
-            }
-            onFollowTraderAi={handleFollowTraderAi}
-            onUnfollowTrader={handleUnfollowTrader}
-            onAnalyzeWithAi={(req) => setAiAnalyzeReq(req)}
-            onFlagSuspicious={handleFlagSuspiciousTrader}
-          />
-        ) : tab === 'wallet' ? (
-          <WalletHomePage
-            lang={lang}
-            session={session}
-            walletLabel={activeWalletLabel}
-            rules={rules}
-            positions={positions}
-            traders={tradersCache}
-            ticking={tickLoading}
-            onManualTick={() => void handleTriggerTick()}
-            onDepositVault={handleDepositVault}
-            onWithdrawVault={handleWithdrawVault}
-            onOpenVaultModal={(mode, vault) => setVaultModal({ open: true, mode, vault })}
-            onManualSell={handleClosePosition}
-            onCloseAllPositions={handleCloseAllPositions}
-            onOpenWalletAssets={() => {
-              setPendingLiveSwitch(false);
-              setConnectModalTab('assets');
-              setConnectOpen(true);
-            }}
-            onConsolidatePositions={handleConsolidatePositions}
-            onEditPositionTpSl={(pos) => setEditingPos(pos)}
-            onOpenPositionChart={(pos) =>
-              setChartTarget({
-                token: {
-                  chain: pos.chain,
-                  pairAddress: pos.pairAddress,
-                  tokenAddress: pos.tokenAddress,
-                  symbol: pos.tokenSymbol,
-                  name: pos.tokenName,
-                  priceUsd: pos.currentPriceUsd,
-                },
-              })
-            }
-            onToggleRule={handleToggleRule}
-            onBulkSetRulesStatus={handleBulkSetRulesStatus}
-            onDeleteRule={handleDeleteRule}
-            onEditRule={(rule) => void handleEditRule(rule)}
-            onNavigate={(nextTab) => {
-              setSelectedTrader(null);
-              if (nextTab === 'vault') setSettingsSection('root');
-              setTab(nextTab);
-            }}
-            onKillSwitch={() => setKillModalOpen(true)}
-            onAnalyzeWithAi={(req) => setAiAnalyzeReq(req)}
-            onToggleSleepSafe={handleToggleSleepSafe}
-            onToggleAutoGuardian={handleToggleAutoGuardian}
-            onRunGuardian={handleRunGuardianNow}
-            onConfigureAccountAi={handleConfigureFullAccountAi}
-            suspiciousCount={suspiciousTraders.filter((s) => s.status !== 'restored').length}
-            hideBalances={hideBalances}
-            onToggleBot={handleToggleGlobalBot}
-            onSetDemoBalance={handleSetDemoBalance}
-            onOpenProfitCardStudio={() => openSettingsSection('profit_card')}
-            onOpenPublicVerify={openPublicVerifyPage}
-            aiEngineLabel={aiCouncilEngineInfo.label}
-            aiEngineIsReal={aiCouncilEngineInfo.isReal}
-            onOpenBotConsent={() => setBotConsentOpen(true)}
-            onToggleTradingEngine={handleToggleTradingEngine}
-            onOpenAiSettings={() => openSettingsSection('ai_council')}
-          />
-        ) : tab === 'quant' ? (
-          <QuantTerminalPage
-            lang={lang}
-            dark={theme === 'cosmic'}
-            vaultFreeUsd={session?.radarVaultBalanceUsd ?? session?.vaultBalanceUsd ?? 250}
-            onRefreshWallet={refreshWalletState}
-            onNotify={pushToast}
-            onOpenVaultTransfer={() => setVaultModal({ open: true, mode: 'deposit', vault: 'radar' })}
-          />
-        ) : tab === 'traders' ? (
-          <TradersPage
-            lang={lang}
-            session={session}
-            hideBalances={hideBalances}
-            rules={rules}
-            suspiciousTraders={suspiciousTraders}
-            onSelectTrader={(tr) => setSelectedTrader(tr)}
-            onQuickCopy={(tr) =>
-              setStrategyTarget({
-                trader: tr,
-                existingRule: rules.find((r) => r.traderId === tr.id) || null,
-                simPrefill: null,
-              })
-            }
-            onFollowTraderAi={handleFollowTraderAi}
-            onUnfollowTrader={handleUnfollowTrader}
-            onOpenSmartBundle={(list) => {
-              setBundleTraders(list.length ? list : tradersCache);
-              setBundleOpen(true);
-            }}
-            onAnalyzeWithAi={(req) => setAiAnalyzeReq(req)}
-            onToggleRule={handleToggleRule}
-            onBulkToggleRules={handleBulkSetRulesStatus}
-            onEditRule={(rule) => void handleEditRule(rule)}
-            onOpenVaultModal={(mode, vault) => setVaultModal({ open: true, mode, vault })}
-            onSuspiciousChanged={refreshGuardianData}
-            onToggleCompoundCopy={(en) => handleToggleCompoundTarget('copy', en)}
-            onOpenSettings={openSettingsSection}
-            onToast={(msg, type) => pushToast({ type: type || 'info', title: msg })}
-          />
-        ) : tab === 'radar' ? (
-          <MemeRadarPage
-            lang={lang}
-            session={session}
-            onOpenVaultModal={(mode, vault) => setVaultModal({ open: true, mode, vault })}
-            onQuickScalp={(tok) => setScalpToken(tok)}
-            onAnalyzeWithAi={(req) => setAiAnalyzeReq(req)}
-            onToggleCompoundRadar={(en) => handleToggleCompoundTarget('radar', en)}
-            onOpenSettings={openSettingsSection}
-            onOpenChart={(tok) =>
-              setChartTarget({
-                rawRadarToken: tok,
-                token: {
-                  chain: tok.chain,
-                  pairAddress: tok.pairAddress,
-                  tokenAddress: tok.tokenAddress,
-                  symbol: tok.symbol,
-                  name: tok.name,
-                  priceUsd: tok.priceUsd,
-                  change5mPct: tok.priceChange5m,
-                  change1hPct: tok.priceChange1h,
-                  change24hPct: tok.priceChange24h,
-                  liquidityUsd: tok.liquidityUsd,
-                  volume24hUsd: tok.volume24hUsd,
-                  fdvUsd: tok.marketCapUsd,
-                  url: tok.url,
-                },
-              })
-            }
-          />
-        ) : tab === 'shield' ? (
-          <SecurityShieldPage
-            lang={lang}
-            onNotify={notify}
-            onOpenAiSettings={() => openSettingsSection('ai_council')}
-          />
-        ) : tab === 'ai' ? (
-          <AiCoworkerPage
-            lang={lang}
-            session={session}
-            positions={positions}
-            guardianReports={guardianReports}
-            onRunGuardian={handleRunGuardianNow}
-            onNavigate={(nextTab) => {
-              setSelectedTrader(null);
-              setTab(nextTab);
-            }}
-            onRefreshWallet={refreshWalletState}
-            onNotify={notify}
-          />
-        ) : (
-          <SettingsPage
-            lang={lang}
-            dark={theme === 'cosmic'}
-            hideBalances={hideBalances}
-            canManageAi={Boolean(authUser && (authUser.role === 'owner' || authUser.role === 'admin'))}
-            session={session}
-            rules={rules}
-            positions={positions}
-            traders={tradersCache}
-            events={events}
-            initialSection={settingsSection}
-            onConsumeInitialSection={() => setSettingsSection('root')}
-            onToggleTheme={toggleTheme}
-            onToggleLang={toggleLang}
-            onToggleHideBalances={() => setHideBalances((v) => !v)}
-            onUpdateMode={handleUpdateMode}
-            onBulkSetRulesStatus={handleBulkSetRulesStatus}
-            onEditCopyRule={(rule) => void handleEditRule(rule)}
-            onNavigateToTraders={() => setTab('traders')}
-            onKillSwitch={() => setKillModalOpen(true)}
-            onOpenConnect={() => {
-              setPendingLiveSwitch(false);
-              setConnectModalTab('list');
-              setConnectOpen(true);
-            }}
-            onOpenVerifyCard={() => openPublicVerifyPage('')}
-            onOpenPublicVerify={openPublicVerifyPage}
-            onExportBackup={() => void handleExportBackup()}
-            onImportBackup={handleImportBackup}
-            onSessionPatched={applyOptimisticSessionPatch}
-            onRefreshState={() => refreshWalletState(true)}
-            onNotify={notify}
-            onOpenBotConsent={() => setBotConsentOpen(true)}
-            aiEngineLabel={aiCouncilEngineInfo.label}
-            authSlot={
-              <AccountSecurityCard
-                lang={lang}
-                user={authUser}
-                connectedWalletAddress={session?.walletAddress}
-                onOpenAuth={() => {
-                  setAuthInitialMode('login');
-                  setScreenView('auth');
-                }}
-                onOpenSubscribe={() => setSubModalOpen(true)}
-                onOpenAdmin={() => setScreenView('admin')}
-                onUserUpdated={(updated) => setAuthUser(updated)}
-                onLoggedOut={() => {
-                  setAuthUser(null);
-                  setScreenView('landing');
-                }}
-              />
-            }
-          />
-        )}
-        </Suspense>
-      </AppShell>
-
-      {/* Global Liquid-Glass AssistiveTouch Floating AI Orb (matches Dollarino!) */}
-      <FloatingAiOrb
-        lang={lang}
-        activeTab={tab}
-        onNavigate={(nextTab) => {
-          setSelectedTrader(null);
-          setTab(nextTab);
-        }}
-        onRefreshWallet={refreshWalletState}
-        onNotify={notify}
-      />
-
-      <CommandPalette
-        open={paletteOpen}
-        lang={lang}
-        traders={tradersCache}
-        autoLoopEnabled={session?.autoLoopEnabled ?? true}
-        onClose={() => setPaletteOpen(false)}
-        onNavigate={(nextTab) => {
-          setSelectedTrader(null);
-          setTab(nextTab);
-        }}
-        onSelectTrader={(idOrAddr) => void handleOpenTraderByIdOrAddr(idOrAddr)}
-        onToggleBot={handleToggleGlobalBot}
-        onKillSwitch={() => setKillModalOpen(true)}
-      />
-
-      <KillSwitchModal
-        open={killModalOpen}
-        lang={lang}
-        activeBotsCount={activeRulesCount}
-        openPositionsCount={openPositionsCount}
-        busy={killBusy}
-        onClose={() => setKillModalOpen(false)}
-        onConfirm={handleEmergencyKill}
-      />
-
-      <WalletConnectModal
-        open={connectOpen}
-        lang={lang}
-        activeAddress={session?.walletAddress || ''}
-        session={session}
-        wallets={personalWallets}
-        initialTab={connectModalTab}
-        requireForLiveNotice={pendingLiveSwitch}
-        onClose={() => {
-          setConnectOpen(false);
-          setPendingLiveSwitch(false);
-        }}
-        onActivateWallet={handleActivatePersonalWallet}
-        onAddAndActivateWallet={handleAddAndActivatePersonalWallet}
-        onRemoveWallet={handleRemovePersonalWallet}
-        onSyncSession={refreshWalletState}
-      />
-
-      <ProfitCardVerifyModal
-        open={verifyModalOpen}
-        initialCode={verifyCode}
-        lang={lang}
-        onClose={() => {
-          setVerifyModalOpen(false);
-          if (window.location.search.includes('verify=')) {
-            window.history.replaceState({}, '', window.location.pathname);
-          }
-        }}
-      />
-
-      <AlertsDrawer
-        open={alertsOpen}
-        lang={lang}
-        alerts={alerts}
-        events={events}
-        guardianReports={guardianReports}
-        soundEnabled={soundEnabled}
-        tickerPrices={tickerPrices}
-        onToggleSound={() => setSoundEnabled((v) => !v)}
-        onRunGuardian={handleRunGuardianNow}
-        onAddAlert={(rule) => {
-          setAlerts((prev) => [
-            { ...rule, id: `al_${Date.now()}`, triggered: false, createdAt: new Date().toISOString() },
-            ...prev,
-          ]);
-          pushToast({
-            type: 'success',
-            title: t(lang, `هشدار قیمت ${rule.symbol} ثبت شد`, `Price Alert Added for ${rule.symbol}`),
-          });
-        }}
-        onDeleteAlert={(id) => setAlerts((prev) => prev.filter((x) => x.id !== id))}
-        onClose={() => setAlertsOpen(false)}
-      />
-
-      <AiAnalyzeModal
-        open={Boolean(aiAnalyzeReq)}
-        request={aiAnalyzeReq}
-        lang={lang}
-        onClose={() => setAiAnalyzeReq(null)}
-        onActionExecuted={(msg) => {
-          pushToast({ type: 'success', title: msg });
-          void refreshWalletState();
-          void refreshGuardianData();
-        }}
-      />
-
-      <EditPositionTpSlModal
-        position={editingPos}
-        lang={lang}
-        onClose={() => setEditingPos(null)}
-        onSave={handleUpdatePositionTpSl}
-      />
-
-      <SmartBundleModal
-        open={bundleOpen}
-        lang={lang}
-        traders={bundleTraders.length ? bundleTraders : tradersCache}
-        vaultFreeUsd={session?.copyVaultBalanceUsd ?? session?.vaultBalanceUsd ?? 100}
-        onClose={() => setBundleOpen(false)}
-        onActivateBundle={handleActivateSmartBundle}
-      />
-
-      <LiveChartModal
-        token={chartTarget?.token || null}
-        theme={theme}
-        lang={lang}
-        vaultFreeUsd={session?.radarVaultBalanceUsd ?? 50}
-        onClose={() => setChartTarget(null)}
-        onExecuteChartBuy={handleQuickScalp}
-        onQuickScalp={
-          chartTarget?.rawRadarToken
-            ? () => setScalpToken(chartTarget.rawRadarToken || null)
-            : undefined
-        }
-      />
-
-      {strategyTarget && session && (
-        <StrategyDrawer
-          open={Boolean(strategyTarget)}
-          lang={lang}
-          trader={strategyTarget.trader}
-          session={session}
-          existingRule={strategyTarget.existingRule}
-          prefillFromSim={strategyTarget.simPrefill}
-          onClose={() => setStrategyTarget(null)}
-          onSubmit={handleSaveCopyRule}
-        />
-      )}
-
-      {scalpToken && session && (
-        <QuickScalpModal
-          open={Boolean(scalpToken)}
-          lang={lang}
-          token={scalpToken}
-          vaultFreeUsd={session.radarVaultBalanceUsd ?? session.vaultBalanceUsd}
-          onClose={() => setScalpToken(null)}
-          onSubmit={handleQuickScalp}
-        />
-      )}
-
-      {session && (
-        <VaultTransferModal
-          open={vaultModal.open}
-          lang={lang}
-          session={session}
-          initialMode={vaultModal.mode}
-          initialVault={vaultModal.vault}
-          onClose={() => setVaultModal((prev) => ({ ...prev, open: false }))}
-          onDeposit={handleDepositVault}
-          onWithdraw={handleWithdrawVault}
-          onTransfer={handleTransferVault}
-        />
-      )}
-
-      <SubscriptionModal
-        open={subModalOpen}
-        lang={lang}
-        user={authUser}
-        connectedWalletAddress={session?.walletAddress}
-        onClose={() => setSubModalOpen(false)}
-        onOpenAuth={() => {
-          setSubModalOpen(false);
-          setAuthInitialMode('register');
-          setScreenView('auth');
-        }}
-        onSubscribed={() => {
-          void refreshAuthUser();
-          pushToast({
-            type: 'success',
-            title: t(lang, 'اشتراک ویژه با موفقیت فعال شد!', 'Pro Subscription Activated!'),
-          });
-        }}
-      />
-
-      <BotConsentAndEngineModal
-        open={botConsentOpen}
-        lang={lang}
-        session={session}
-        activeRulesCount={activeRulesCount}
-        aiEngineLabel={aiCouncilEngineInfo.label}
-        aiEngineIsReal={aiCouncilEngineInfo.isReal}
-        busy={botConsentBusy}
-        onClose={() => setBotConsentOpen(false)}
-        onConfirmAndStart={handleConfirmBotConsentAndStart}
-        onOpenAiSettings={() => openSettingsSection('ai_council')}
-      />
-
-      <CurrencyCalculatorModal lang={lang} />
-
-      <ToastHost toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))} />
-    </TomanProvider>
+        </div>
+      );
+    })()}
+    <LiveVerificationModal
+      open={globalLiveVerifyOpen}
+      lang={lang}
+      initialStatus={dashboard?.accountVerification}
+      onClose={() => setGlobalLiveVerifyOpen(false)}
+      onVerified={async () => {
+        setGlobalLiveVerifyOpen(false);
+        await loadSessionAndDashboard();
+      }}
+    />
+    <FloatingToastHost dir={lang === 'fa' ? 'rtl' : 'ltr'} />
+    </>
   );
 }
+export default App;

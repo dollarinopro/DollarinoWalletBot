@@ -1,6 +1,6 @@
 import { atr, bollingerBands, ema, hma as coreHma, macd as coreMacd, rma as coreRma, rsi, sma, stochRsi as coreStochRsi, stochastic as coreStochastic, vwap as coreVwap } from './indicators.js';
 import type { Candle, StrategySignalOutput, Timeframe } from './types.js';
-import { timeframeToMs } from './quant-strategies.js';
+import { timeframeToMs } from './strategies.js';
 import { calcPriceFromPct, priceDecimalsFor } from './tpsl.js';
 
 export type CustomStrategyLanguage = 'pine' | 'python' | 'visual';

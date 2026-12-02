@@ -1,802 +1,1282 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Crown,
-  Eye,
-  EyeOff,
+  Bot,
+  ExternalLink,
+  Gift,
   Globe,
   KeyRound,
   Loader2,
   Lock,
   Mail,
   Moon,
+  Send,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   User,
   Wallet,
 } from 'lucide-react';
-import type { Lang } from '../i18n';
+import { apiFetch, getApiBase, setStoredToken } from '../lib/api';
+import { isAndroidNativeApp, openNativeOrBrowserUrl } from '../lib/mobile-bridge';
+import type { Lang } from '../lib/i18n';
 import {
-  platformApi,
-  type AuthProvidersPayload,
-  type AuthUserProfile,
-} from '../lib/platformApi';
-import { setAuthToken } from '../lib/api';
-import {
-  connectEvmWallet,
-  connectSolanaWallet,
-  connectTronWallet,
-  signEvmPersonalMessage,
-  signSolanaOwnershipMessage,
-  signTronOwnershipMessage,
-} from '../lib/web3';
-import { ChainLogo, DollarinoBrandMark, WalletLogo } from '../components/BrandLogos';
+  buildTrustWalletDappOpenUrl,
+  connectAllWalletChains,
+  hasAnyInjectedWallet,
+  isMobileWalletPlatform,
+  signTrustWalletNonce,
+  waitForWalletProviders,
+} from '../lib/trustwallet';
+import { getTelegramWebApp, isInsideTelegramMiniApp } from '../lib/telegram';
+import { DollarinoBrandMark } from '../components/BrandGraphics';
+import { WalletLogo } from '../components/BrandLogos';
 
-type AuthTab = 'email_otp' | 'telegram' | 'wallet' | 'password';
-
-function TelegramSvg({ className = 'w-4 h-4' }: { className?: string }) {
+function GoogleColorLogo({ size = 18 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0Zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635Z" />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
     </svg>
   );
 }
 
 export function AuthPage({
   lang,
-  theme = 'cosmic',
-  initialMode = 'login',
-  reasonMessage,
-  onToggleLang,
-  onToggleTheme,
+  setLang,
+  isLight,
+  onToggleDaylight,
+  initialMode = 'register',
+  initial2faToken = null,
+  externalError,
   onBack,
   onSuccess,
 }: {
   lang: Lang;
-  theme?: 'cosmic' | 'paper';
+  setLang: (l: Lang) => void;
+  isLight: boolean;
+  onToggleDaylight: () => void;
   initialMode?: 'login' | 'register';
-  reasonMessage?: string | null;
-  onToggleLang?: () => void;
-  onToggleTheme?: () => void;
+  initial2faToken?: string | null;
+  externalError?: string | null;
   onBack?: () => void;
-  onSuccess: (user: AuthUserProfile, options?: { isOwnerBootstrap?: boolean }) => void;
+  onSuccess: () => Promise<void> | void;
 }) {
   const isFa = lang === 'fa';
-  const [providersInfo, setProvidersInfo] = useState<AuthProvidersPayload | null>(null);
-  const [tab, setTab] = useState<AuthTab>('email_otp');
-  const [pwdMode, setPwdMode] = useState<'login' | 'register'>(initialMode);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [showPwd, setShowPwd] = useState(false);
-
-  // Email OTP state
-  const [otpEmail, setOtpEmail] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpPreviewCode, setOtpPreviewCode] = useState<string | null>(null);
-
-  // Password state
+  const initialRefParam =
+    typeof window !== 'undefined' ? (new URLSearchParams(window.location.search).get('ref') || '').trim().toUpperCase() : '';
+  const [mode, setMode] = useState<'register' | 'login'>(initialMode);
   const [identifier, setIdentifier] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [regUsername, setRegUsername] = useState('');
   const [password, setPassword] = useState('');
-
-  // 2FA challenge state
-  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [regUsername, setRegUsername] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [referralCode, setReferralCode] = useState(initialRefParam);
+  const [loading, setLoading] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'request' | 'confirm'>('request');
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotMessage, setForgotMessage] = useState<string | null>(null);
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [twDappDeepLink, setTwDappDeepLink] = useState<string | null>(null);
+  const [apiReady, setApiReady] = useState<boolean | null>(null);
+  const [providersLoaded, setProvidersLoaded] = useState(false);
+  const [providers, setProviders] = useState<{
+    passwordLoginEnabled: boolean;
+    publicSignupEnabled: boolean;
+    walletAuthEnabled: boolean;
+    telegramAuthEnabled: boolean;
+    telegramBotConfigured?: boolean;
+    googleAuthEnabled: boolean;
+    googleConfigured: boolean;
+    googleClientId?: string | null;
+    botUsername?: string;
+    telegramBotUrl?: string;
+    defaultAdminReferralCode?: string | null;
+  }>({
+    passwordLoginEnabled: true,
+    publicSignupEnabled: true,
+    walletAuthEnabled: true,
+    telegramAuthEnabled: true,
+    telegramBotConfigured: false,
+    googleAuthEnabled: true,
+    googleConfigured: false,
+    botUsername: '',
+    telegramBotUrl: '',
+  });
+  const [challengeToken, setChallengeToken] = useState<string | null>(initial2faToken);
+  const [challengeType, setChallengeType] = useState<'TOTP' | 'SECONDARY_PASSWORD'>('TOTP');
   const [totpCode, setTotpCode] = useState('');
+  const [secondaryPwd, setSecondaryPwd] = useState('');
+  const [verifying2fa, setVerifying2fa] = useState(false);
+  const autoTwSignupTriggeredRef = useRef(false);
 
-  // Telegram Bot link polling
-  const [tgDeepLink, setTgDeepLink] = useState<string | null>(null);
-  const [tgPollCode, setTgPollCode] = useState<string | null>(null);
-  const tgPollRef = useRef<number | null>(null);
+  const isSidePanelEmbed =
+    typeof window !== 'undefined' &&
+    (new URLSearchParams(window.location.search).get('embed') === 'sidepanel' ||
+      sessionStorage.getItem('dollarino_embed_sidepanel') === '1' ||
+      window.self !== window.top);
 
   useEffect(() => {
-    void platformApi
-      .getProviders()
-      .then((res) => setProvidersInfo(res))
-      .catch(() => {});
+    setMode(initialMode);
+  }, [initialMode]);
 
-    const params = new URLSearchParams(window.location.search);
-    const authToken = params.get('authToken');
-    const authChallenge = params.get('authChallenge');
-    const authError = params.get('authError');
-    if (authToken) {
-      setAuthToken(authToken);
-      window.history.replaceState({}, '', window.location.pathname);
-      void platformApi.getMe().then((me) => {
-        if (me.user) onSuccess(me.user);
-      });
-    } else if (authChallenge) {
-      setChallengeToken(authChallenge);
-      window.history.replaceState({}, '', window.location.pathname);
-    } else if (authError) {
-      setError(decodeURIComponent(authError));
-      window.history.replaceState({}, '', window.location.pathname);
-    }
+  useEffect(() => {
+    if (initial2faToken) setChallengeToken(initial2faToken);
+  }, [initial2faToken]);
 
-    return () => {
-      if (tgPollRef.current) window.clearInterval(tgPollRef.current);
-    };
+  useEffect(() => {
+    apiFetch<{ ok: boolean }>('/api/health')
+      .then((r) => setApiReady(Boolean(r.ok)))
+      .catch(() => setApiReady(false));
+    apiFetch<{
+      passwordLoginEnabled?: boolean;
+      publicSignupEnabled?: boolean;
+      walletAuthEnabled?: boolean;
+      telegramAuthEnabled?: boolean;
+      telegramBotConfigured?: boolean;
+      googleAuthEnabled?: boolean;
+      googleConfigured?: boolean;
+      googleEnabled?: boolean;
+      googleClientId?: string | null;
+      botUsername?: string;
+      telegramBotUsername?: string;
+      telegramBotUrl?: string;
+      defaultAdminReferralCode?: string | null;
+    }>('/api/auth/providers')
+      .then((p) => {
+        const resolvedBot = (p.botUsername || p.telegramBotUsername || '').replace(/^@/, '');
+        const next = {
+          passwordLoginEnabled: p.passwordLoginEnabled !== false,
+          publicSignupEnabled: p.publicSignupEnabled !== false,
+          walletAuthEnabled: p.walletAuthEnabled !== false,
+          telegramAuthEnabled: p.telegramAuthEnabled !== false,
+          telegramBotConfigured: Boolean(p.telegramBotConfigured),
+          googleAuthEnabled: p.googleAuthEnabled !== false,
+          googleConfigured: Boolean(p.googleConfigured ?? p.googleEnabled),
+          googleClientId: p.googleClientId ?? null,
+          botUsername: resolvedBot,
+          telegramBotUrl: p.telegramBotUrl || (resolvedBot ? `https://t.me/${resolvedBot}?start=web_auth` : ''),
+          defaultAdminReferralCode: p.defaultAdminReferralCode ?? null,
+        };
+        setProviders(next);
+        setProvidersLoaded(true);
+        const anyPublicAuth =
+          next.publicSignupEnabled || next.walletAuthEnabled || next.telegramAuthEnabled || next.googleAuthEnabled;
+        if (!anyPublicAuth) {
+          setMode('login');
+        }
+      })
+      .catch(() => setProvidersLoaded(true));
   }, []);
 
-  useEffect(() => {
-    if (!tgPollCode) return;
-    if (tgPollRef.current) window.clearInterval(tgPollRef.current);
-    tgPollRef.current = window.setInterval(async () => {
-      try {
-        const res = await platformApi.pollTelegramBotLink(tgPollCode);
-        if (res.requires2fa && res.challengeToken) {
-          setTgPollCode(null);
-          setChallengeToken(res.challengeToken);
-        } else if (res.user) {
-          setTgPollCode(null);
-          onSuccess(res.user);
-        } else if (res.status === 'expired') {
-          setTgPollCode(null);
-          setError(isFa ? 'لینک ورود تلگرام منقضی شد. دوباره تلاش کنید.' : 'Telegram link expired.');
-        }
-      } catch {
-        // ignore transient poll errors
-      }
-    }, 2500);
-    return () => {
-      if (tgPollRef.current) window.clearInterval(tgPollRef.current);
-    };
-  }, [tgPollCode]);
+  const cleanRef = referralCode.trim().replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
+  const cleanBotUsername = (providers.botUsername || '').replace(/^@/, '');
+  const telegramBotUrl = cleanBotUsername
+    ? cleanRef
+      ? `https://t.me/${cleanBotUsername}?start=${encodeURIComponent(`web_auth__REF_${cleanRef}`)}`
+      : `https://t.me/${cleanBotUsername}?start=web_auth`
+    : providers.telegramBotUrl || '';
+  const insideTelegramMiniApp = isInsideTelegramMiniApp();
+  const hasAnyExternalMethod =
+    providers.walletAuthEnabled || providers.googleAuthEnabled || providers.telegramAuthEnabled;
+  const hasAnySignupMethod =
+    providers.publicSignupEnabled ||
+    providers.walletAuthEnabled ||
+    providers.googleAuthEnabled ||
+    providers.telegramAuthEnabled;
 
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
+  const handleWalletAuth = useCallback(async () => {
     setError(null);
-    setNotice(null);
+    setTwDappDeepLink(null);
+    setWalletLoading(true);
     try {
-      const res = await platformApi.sendEmailOtp(otpEmail);
-      setOtpSent(true);
-      if (res.previewCode) {
-        setOtpPreviewCode(res.previewCode);
-        setNotice(
+      await waitForWalletProviders(250);
+      if (!hasAnyInjectedWallet()) {
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://dollarino.pages.dev';
+        const target = new URL(origin);
+        target.searchParams.set('auth_screen', '1');
+        target.searchParams.set('auth_mode', 'register');
+        target.searchParams.set('tw_signup', '1');
+        if (cleanRef) target.searchParams.set('ref', cleanRef);
+        const dappUrl = buildTrustWalletDappOpenUrl(target.toString());
+        setTwDappDeepLink(dappUrl);
+        if (isMobileWalletPlatform() && !isSidePanelEmbed) {
+          window.location.href = dappUrl;
+          return;
+        }
+        window.open(dappUrl, '_blank', 'noopener,noreferrer');
+        setError(
           isFa
-            ? 'کد تایید تولید شد (سرویس ارسال ایمیل اختصاصی هنوز در پنل مدیریت تنظیم نشده است، کد پیش‌نمایش زیر نمایش داده شده).'
-            : 'Verification code generated (custom email provider not yet configured in Admin Panel).'
+            ? 'سایت داخل مرورگر امن Trust Wallet باز شد. آنجا دکمه Confirm یا Sign را بزنید تا حساب شما متصل شود.'
+            : 'Opened Dollarino inside Trust Wallet. Tap Confirm / Sign there to finish connecting.'
         );
-      } else {
-        setOtpPreviewCode(null);
-        setNotice(isFa ? 'کد ۶ رقمی به جیمیل شما ارسال شد.' : 'A 6-digit code was sent to your email.');
+        return;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'OTP send error');
-    } finally {
-      setBusy(false);
-    }
-  };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await platformApi.verifyEmailOtp(otpEmail, otpCode);
+      const all = await connectAllWalletChains();
+      if (!all.evmAddress) {
+        throw new Error(
+          isFa
+            ? 'آدرس کیف‌پول دریافت نشد. لطفاً برنامه کیف‌پول خود را باز و تایید کنید.'
+            : 'Wallet address was not received. Please unlock your wallet and try again.'
+        );
+      }
+
+      const nonceRes = await apiFetch<{ ok: boolean; nonce: string; message: string }>('/api/auth/wallet/nonce', {
+        method: 'POST',
+        body: JSON.stringify({ address: all.evmAddress }),
+      });
+
+      const signature = await signTrustWalletNonce(all.evmAddress, nonceRes.message);
+      const res = await apiFetch<{
+        token?: string;
+        requires2fa?: boolean;
+        challengeType?: 'TOTP' | 'SECONDARY_PASSWORD';
+        challengeToken?: string;
+      }>('/api/auth/wallet/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          address: all.evmAddress,
+          signature,
+          nonce: nonceRes.nonce,
+          solanaAddress: all.solanaAddress || undefined,
+          tronAddress: all.tronAddress || undefined,
+          tonAddress: all.tonAddress || undefined,
+          referralCode: cleanRef || undefined,
+        }),
+      });
+
       if (res.requires2fa && res.challengeToken) {
+        setChallengeType(res.challengeType || 'TOTP');
         setChallengeToken(res.challengeToken);
-      } else if (res.user) {
-        onSuccess(res.user);
+        return;
+      }
+      if (res.token) {
+        setStoredToken(res.token);
+        await onSuccess();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'OTP verify error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleWalletSignIn = async (family: 'evm' | 'solana' | 'tron', pref?: 'trustwallet' | 'metamask' | 'phantom' | 'tronlink' | 'okx') => {
-    setBusy(true);
-    setError(null);
-    try {
-      if (family === 'evm') {
-        const conn = await connectEvmWallet(pref || 'trustwallet');
-        const { challenge } = await platformApi.requestWalletAuthNonce(conn.address);
-        const signature = await signEvmPersonalMessage(conn.provider, conn.address, challenge.message);
-        const res = await platformApi.verifyWalletSignIn({
-          walletAddress: conn.address,
-          signature,
-          nonce: challenge.nonce,
-          provider: conn.providerName,
-        });
-        if (res.requires2fa && res.challengeToken) setChallengeToken(res.challengeToken);
-        else if (res.user) onSuccess(res.user);
-      } else if (family === 'solana') {
-        const conn = await connectSolanaWallet(pref || 'phantom');
-        const { challenge } = await platformApi.requestWalletAuthNonce(conn.address);
-        const signature = await signSolanaOwnershipMessage(conn.provider, challenge.message);
-        const res = await platformApi.verifyWalletSignIn({
-          walletAddress: conn.address,
-          signature,
-          nonce: challenge.nonce,
-          provider: conn.providerName,
-        });
-        if (res.requires2fa && res.challengeToken) setChallengeToken(res.challengeToken);
-        else if (res.user) onSuccess(res.user);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg === 'USER_REJECTED') {
+        setError(isFa ? 'تایید اتصال کیف‌پول توسط شما لغو شد.' : 'Wallet signature was cancelled.');
       } else {
-        const conn = await connectTronWallet();
-        const { challenge } = await platformApi.requestWalletAuthNonce(conn.address);
-        const signature = await signTronOwnershipMessage(conn.tronWeb, challenge.message);
-        const res = await platformApi.verifyWalletSignIn({
-          walletAddress: conn.address,
-          signature,
-          nonce: challenge.nonce,
-          provider: conn.providerName,
-        });
-        if (res.requires2fa && res.challengeToken) setChallengeToken(res.challengeToken);
-        else if (res.user) onSuccess(res.user);
+        setError(msg);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Wallet login failed');
     } finally {
-      setBusy(false);
+      setWalletLoading(false);
     }
-  };
+  }, [cleanRef, isFa, isSidePanelEmbed, onSuccess]);
 
-  const handleTelegramStart = async () => {
-    setBusy(true);
+  useEffect(() => {
+    if (typeof window === 'undefined' || autoTwSignupTriggeredRef.current) return;
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('tw_signup') !== '1') return;
+    autoTwSignupTriggeredRef.current = true;
+    void waitForWalletProviders(220).then(() => {
+      if (!hasAnyInjectedWallet()) return;
+      qp.delete('tw_signup');
+      const nextQ = qp.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${nextQ ? `?${nextQ}` : ''}`);
+      void handleWalletAuth();
+    });
+  }, [handleWalletAuth]);
+
+  const handleTelegramMiniAppAuth = async () => {
     setError(null);
+    const tg = getTelegramWebApp();
+    if (!tg?.initData) {
+      setError(
+        isFa
+          ? 'اتصال خودکار ربات تلگرام هنوز در تنظیمات ادمین تکمیل نشده است. همین الان می‌توانید با ایمیل در ۲۰ ثانیه ثبت‌نام کنید.'
+          : 'Telegram bot setup is not complete in admin settings yet. You can sign up with email in 20 seconds right here.'
+      );
+      return;
+    }
+    setLoading(true);
     try {
-      const tgWebApp = (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp;
-      if (tgWebApp?.initData) {
-        const res = await platformApi.telegramWebAppAuth(tgWebApp.initData);
-        if (res.requires2fa && res.challengeToken) {
-          setChallengeToken(res.challengeToken);
-          return;
-        }
-        if (res.user) {
-          onSuccess(res.user);
-          return;
-        }
+      const res = await apiFetch<{ token?: string; requires2fa?: boolean; challengeType?: 'TOTP' | 'SECONDARY_PASSWORD'; challengeToken?: string }>(
+        '/api/auth/telegram-webapp',
+        { method: 'POST', body: JSON.stringify({ initData: tg.initData }) }
+      );
+      if (res.requires2fa && res.challengeToken) {
+        setChallengeType(res.challengeType || 'TOTP');
+        setChallengeToken(res.challengeToken);
+        return;
       }
-      const link = await platformApi.startTelegramBotLink();
-      setTgDeepLink(link.deepLink);
-      setTgPollCode(link.code);
-      window.open(link.deepLink, '_blank', 'noopener,noreferrer');
+      if (res.token) {
+        setStoredToken(res.token);
+        await onSuccess();
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Telegram auth failed');
+      setError(err instanceof Error ? err.message : 'Telegram authentication failed');
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
-  const handlePasswordSubmit = async (e: React.FormEvent) => {
+  const handleTelegramMissingNotice = () => {
+    setError(
+      isFa
+        ? 'نام ربات تلگرام هنوز در پنل مدیریت ثبت نشده است. فعلاً با فرم ایمیل در بالا ظرف ۲۰ ثانیه رایگان ثبت‌نام کنید!'
+        : 'Telegram bot username is not linked by the site admin yet. Sign up free with Email above in 20 seconds!'
+    );
+  };
+
+  const handleGoogleAuth = () => {
+    setError(null);
+    if (!providers.googleAuthEnabled) {
+      setError(
+        isFa
+          ? 'ورود با گوگل در حال حاضر غیرفعال است. می‌توانید با ایمیل ثبت‌نام کنید.'
+          : 'Google Sign-In is currently disabled. You can register with Email above.'
+      );
+      return;
+    }
+    if (!providers.googleConfigured) {
+      setError(
+        isFa
+          ? 'ورود سریع با گوگل هنوز توسط ادمین سایت راه‌اندازی نشده است. از ثبت‌نام ساده با ایمیل در بالا استفاده کنید!'
+          : 'Google Sign-In has not been connected by the site admin yet. Use Email signup above!'
+      );
+      return;
+    }
+    setGoogleLoading(true);
+    const params = new URLSearchParams();
+    if (cleanRef) params.set('ref', cleanRef);
+    const isAndroid = isAndroidNativeApp();
+    if (isAndroid) params.set('client', 'android');
+    if (typeof window !== 'undefined' && window.location.origin) {
+      params.set('web_origin', window.location.origin);
+    }
+    const qs = params.toString();
+    const startUrl = `${getApiBase()}/api/auth/google/start${qs ? `?${qs}` : ''}`;
+    if (isAndroid && openNativeOrBrowserUrl(startUrl)) {
+      setGoogleLoading(false);
+      return;
+    }
+    if (isSidePanelEmbed) {
+      window.open(`${window.location.origin}${startUrl}`, '_blank', 'noopener,noreferrer');
+      setGoogleLoading(false);
+      return;
+    }
+    window.location.href = startUrl;
+  };
+
+  const submitPasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    setLoading(true);
     setError(null);
     try {
-      if (pwdMode === 'register') {
-        const res = await platformApi.registerPassword({
-          email: regEmail,
-          username: regUsername || undefined,
-          password,
-        });
-        if (res.user) onSuccess(res.user);
-      } else {
-        const res = await platformApi.loginPassword({ identifier, password });
-        if (res.requires2fa && res.challengeToken) setChallengeToken(res.challengeToken);
-        else if (res.user) onSuccess(res.user);
+      const cleanId = identifier.trim();
+      if (cleanId.length < 2) {
+        throw new Error(isFa ? 'لطفاً ایمیل یا نام کاربری خود را بنویسید.' : 'Please enter your email or username.');
+      }
+      if (password.length < 1) {
+        throw new Error(isFa ? 'رمز عبور را وارد کنید.' : 'Please enter your password.');
+      }
+      const res = await apiFetch<{
+        token?: string;
+        requires2fa?: boolean;
+        challengeType?: 'TOTP' | 'SECONDARY_PASSWORD';
+        challengeToken?: string;
+      }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: cleanId, password }),
+      });
+
+      if (res.requires2fa && res.challengeToken) {
+        setChallengeType(res.challengeType || 'TOTP');
+        setChallengeToken(res.challengeToken);
+        return;
+      }
+      if (res.token) {
+        setStoredToken(res.token);
+        await onSuccess();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Auth failed');
+      setError(err instanceof Error ? err.message : 'Authentication error');
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
-  const handleVerify2fa = async (e: React.FormEvent) => {
+  const submitEmailRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      if (regUsername.trim().length < 2) {
+        throw new Error(isFa ? 'نام کاربری باید حداقل ۲ حرف باشد.' : 'Username must be at least 2 characters.');
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(regEmail.trim())) {
+        throw new Error(isFa ? 'لطفاً یک ایمیل معتبر وارد کنید.' : 'Please enter a valid email address.');
+      }
+      if (regPassword.length < 6) {
+        throw new Error(isFa ? 'رمز عبور باید حداقل ۶ حرف یا عدد باشد.' : 'Password must be at least 6 characters.');
+      }
+      const res = await apiFetch<{ token?: string }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: regUsername.trim(),
+          email: regEmail.trim(),
+          password: regPassword,
+          referralCode: cleanRef || undefined,
+        }),
+      });
+      if (res.token) {
+        setStoredToken(res.token);
+        await onSuccess();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Registration error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submit2faVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!challengeToken) return;
-    setBusy(true);
+    setVerifying2fa(true);
     setError(null);
     try {
-      const res = await platformApi.verify2faLogin(challengeToken, totpCode);
-      if (res.user) onSuccess(res.user);
+      const payload =
+        challengeType === 'SECONDARY_PASSWORD'
+          ? { challengeToken, secondaryPassword: secondaryPwd.trim() }
+          : { challengeToken, code: totpCode.trim(), clientTimestampMs: Date.now() };
+      const res = await apiFetch<{ ok: boolean; token: string }>('/api/auth/2fa/verify-login', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setStoredToken(res.token);
+      setChallengeToken(null);
+      setTotpCode('');
+      setSecondaryPwd('');
+      await onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid 2FA code');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isFa
+            ? challengeType === 'SECONDARY_PASSWORD'
+              ? 'رمز دوم امنیتی نامعتبر است'
+              : 'کد تایید نامعتبر است'
+            : 'Invalid verification code'
+      );
     } finally {
-      setBusy(false);
+      setVerifying2fa(false);
     }
   };
 
-  const p = providersInfo?.providers;
+  const shownError = error || externalError;
 
-  return (
-    <div dir={isFa ? 'rtl' : 'ltr'} className="min-h-screen app-shell w-full text-main flex flex-col">
-      {/* Top Minimal Glass Bar */}
-      <header
-        className="sticky top-0 z-30 border-b border-[var(--glass-border)] backdrop-blur-xl"
-        style={{ background: 'var(--header-glass)' }}
-      >
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="h-9 px-3 rounded-xl surface-soft border border-[var(--glass-border)] text-xs font-extrabold flex items-center gap-1.5 text-sub hover:text-main cursor-pointer"
-              >
-                {isFa ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
-                <span>{isFa ? 'صفحه اصلی' : 'Landing'}</span>
-              </button>
-            )}
-            <div className="flex items-center gap-2">
-              <DollarinoBrandMark size={32} />
-              <span className="text-sm font-black hidden sm:inline">
-                {isFa ? 'دلارینو ولت' : 'Dollarino Wallet'}
-              </span>
+  const renderTelegramQuickCard = (compact = false) => {
+    if (!providers.telegramAuthEnabled) return null;
+    if (compact) {
+      if (insideTelegramMiniApp) {
+        return (
+          <button
+            type="button"
+            onClick={() => void handleTelegramMiniAppAuth()}
+            className="flex-1 min-w-[96px] py-2.5 px-2.5 rounded-xl surface-soft hover:bg-sky-500/15 border border-sky-500/30 text-[11px] font-bold text-main flex items-center justify-center gap-1.5"
+          >
+            <Send className="w-3.5 h-3.5 text-sky-400" />
+            <span>{isFa ? 'تلگرام' : 'Telegram'}</span>
+          </button>
+        );
+      }
+      if (telegramBotUrl) {
+        return (
+          <a
+            href={telegramBotUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 min-w-[96px] py-2.5 px-2.5 rounded-xl surface-soft hover:bg-sky-500/15 border border-sky-500/30 text-[11px] font-bold text-main flex items-center justify-center gap-1.5"
+          >
+            <Send className="w-3.5 h-3.5 text-sky-400" />
+            <span>{isFa ? 'تلگرام' : 'Telegram'}</span>
+          </a>
+        );
+      }
+      return (
+        <button
+          type="button"
+          onClick={handleTelegramMissingNotice}
+          className="flex-1 min-w-[96px] py-2.5 px-2.5 rounded-xl surface-soft border hairline text-[11px] font-bold text-dim flex items-center justify-center gap-1.5"
+        >
+          <Send className="w-3.5 h-3.5 text-sky-400" />
+          <span>{isFa ? 'تلگرام' : 'Telegram'}</span>
+        </button>
+      );
+    }
+
+    if (insideTelegramMiniApp) {
+      return (
+        <button
+          type="button"
+          onClick={() => void handleTelegramMiniAppAuth()}
+          disabled={loading}
+          className="w-full rounded-2xl p-3.5 bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/35 text-start flex items-center justify-between gap-3 transition"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-sky-500/20 grid place-items-center shrink-0">
+              <Send className="w-5 h-5 text-sky-400" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-main">
+                {isFa ? 'ورود فوری از همین تلگرام' : 'Continue Inside Telegram'}
+              </div>
+              <p className="text-[11px] text-dim truncate">
+                {isFa ? 'ورود تک‌لمسی و خودکار بدون نیاز به رمز' : 'Instant 1-tap login without a password'}
+              </p>
             </div>
           </div>
+          <Send className="w-4 h-4 text-sky-400 shrink-0" />
+        </button>
+      );
+    }
 
-          <div className="flex items-center gap-1.5">
-            {onToggleLang && (
-              <button
-                type="button"
-                onClick={onToggleLang}
-                className="h-9 px-2.5 rounded-xl surface-soft border border-[var(--glass-border)] text-[11px] font-black flex items-center gap-1 text-sub hover:text-main cursor-pointer"
-              >
-                <Globe className="w-3.5 h-3.5 text-blue-500" />
-                <span>{isFa ? 'EN' : 'FA'}</span>
-              </button>
-            )}
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="w-9 h-9 rounded-xl surface-soft border border-[var(--glass-border)] grid place-items-center text-sub hover:text-main cursor-pointer"
-              >
-                {theme === 'cosmic' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-600" />}
-              </button>
-            )}
+    if (telegramBotUrl) {
+      return (
+        <a
+          href={telegramBotUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="w-full rounded-2xl p-3.5 bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/35 text-start flex items-center justify-between gap-3 transition"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-sky-500/20 grid place-items-center shrink-0">
+              <Send className="w-5 h-5 text-sky-400" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-main flex items-center gap-1.5 flex-wrap">
+                <span>
+                  {isFa ? (
+                    <>
+                      ساخت حساب و ورود با ربات تلگرام{' '}
+                      {cleanBotUsername && <span dir="ltr" className="font-mono-num text-sky-400">@{cleanBotUsername}</span>}
+                    </>
+                  ) : (
+                    `Continue with Telegram${cleanBotUsername ? ` (@${cleanBotUsername})` : ''}`
+                  )}
+                </span>
+              </div>
+              <p className="text-[11px] text-dim truncate">
+                {isFa ? 'بدون نیاز به رمز + دریافت پیام معاملات در تلگرام' : '1-tap access + live trade notifications'}
+              </p>
+            </div>
+          </div>
+          <ExternalLink className="w-4 h-4 text-sky-400 shrink-0" />
+        </a>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={handleTelegramMissingNotice}
+        className="w-full rounded-2xl p-3.5 surface-soft border hairline text-start flex items-center justify-between gap-3 opacity-85 hover:opacity-100 transition"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-sky-500/15 grid place-items-center shrink-0">
+            <Send className="w-5 h-5 text-sky-400" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-black text-main">
+              {isFa ? 'ساخت حساب با ربات تلگرام' : 'Continue with Telegram Bot'}
+            </div>
+            <p className="text-[11px] text-dim truncate">
+              {isFa ? 'به‌زودی فعال می‌شود (فعلاً با ایمیل شروع کنید)' : 'Coming soon (start with email above)'}
+            </p>
           </div>
         </div>
-      </header>
+        <ExternalLink className="w-4 h-4 text-dim shrink-0" />
+      </button>
+    );
+  };
 
-      <main className="flex-1 flex items-center justify-center p-3 sm:p-6">
-        <div className="w-full max-w-[460px] space-y-4">
-          {reasonMessage && (
-            <div className="panel rounded-2xl p-3.5 border-blue-500/40 bg-blue-500/10 text-xs font-bold text-blue-700 dark:text-sky-200 flex items-center gap-2.5">
-              <Lock className="w-4 h-4 shrink-0 text-blue-500" />
-              <span>{reasonMessage}</span>
-            </div>
+  return (
+    <div dir={isFa ? 'rtl' : 'ltr'} className="min-h-screen app-shell flex flex-col items-center justify-center p-4 py-6">
+      <div className="w-full max-w-[470px] space-y-4">
+        <div className="flex items-center justify-between text-xs">
+          {onBack ? (
+            <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-dim hover:text-main font-bold transition">
+              <ArrowLeft className={`w-4 h-4 ${isFa ? 'rotate-180' : ''}`} />
+              <span>{isFa ? 'بازگشت به صفحه اصلی' : 'Back to Home'}</span>
+            </button>
+          ) : (
+            <div />
           )}
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onToggleDaylight} className="p-2 rounded-xl btn-ghost" aria-label="Toggle theme">
+              {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-[#f7c85c]" />}
+            </button>
+            <button type="button" onClick={() => setLang(isFa ? 'en' : 'fa')} className="px-3 py-2 rounded-xl btn-ghost text-main font-bold inline-flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5" style={{ color: 'var(--gold)' }} />
+              <span>{isFa ? 'English' : 'فارسی'}</span>
+            </button>
+          </div>
+        </div>
 
-          {/* Main Authentication Card */}
-          <div className="panel rounded-[28px] p-5 sm:p-6 space-y-5">
-            <div className="flex items-center gap-3.5">
-              <DollarinoBrandMark size={46} />
-              <div>
-                <h1 className="text-base sm:text-lg font-black leading-tight">
-                  {isFa ? 'ورود و ثبت‌نام در دلارینو ولت' : 'Sign In to Dollarino Wallet'}
-                </h1>
-                <p className="text-[11.5px] text-dim mt-0.5">
-                  {isFa
-                    ? 'پس از ورود، دسترسی فوری به دمو رایگان و کیف‌پول باز می‌شود'
-                    : 'Sign in once to unlock Free Demo, Wallet Sync & 24/7 Bots'}
+        <div className="panel rounded-[28px] p-5 sm:p-7 space-y-5 shadow-2xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <DollarinoBrandMark size={44} glow />
+              <div className="min-w-0">
+                <h1 className="font-display font-bold text-xl text-main">Dollarino</h1>
+                <p className="text-xs text-dim truncate">
+                  {challengeToken
+                    ? challengeType === 'SECONDARY_PASSWORD'
+                      ? isFa
+                        ? 'ورود مرحله دوم حساب مدیر'
+                        : 'Admin Second-Step Check'
+                      : isFa
+                        ? 'کد ۶ رقمی تایید دو مرحله‌ای'
+                        : 'Two-Factor Verification'
+                    : hasAnySignupMethod
+                      ? isFa
+                        ? 'ساخت حساب رایگان (۲۰ ثانیه) و ورود'
+                        : 'Free Account in 20s & Sign In'
+                      : isFa
+                        ? 'ورود به حساب کاربری'
+                        : 'Sign In to Your Account'}
                 </p>
               </div>
             </div>
-
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-500/12 border border-rose-500/35 text-rose-600 dark:text-rose-300 text-xs font-bold leading-relaxed">
-                {error}
-              </div>
+            {apiReady !== null && (
+              <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${apiReady ? 'badge-signal' : 'bg-rose-500/15 text-loss'}`}>
+                {apiReady ? (isFa ? 'آنلاین' : 'Online') : isFa ? 'آفلاین' : 'Offline'}
+              </span>
             )}
+          </div>
 
-            {notice && (
-              <div className="p-3 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-bold leading-relaxed">
-                {notice}
-              </div>
-            )}
-
-            {challengeToken ? (
-              <form onSubmit={handleVerify2fa} className="space-y-3">
-                <div className="flex items-center gap-2 text-xs font-black text-blue-500">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>{isFa ? 'تایید دوعاملی Google Authenticator' : 'Google Authenticator 2FA Verification'}</span>
-                </div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="000000"
-                  dir="ltr"
-                  className="w-full text-center tracking-[0.45em] text-xl font-black num py-3.5 field"
-                  required
-                />
-                <button
-                  type="submit"
-                  disabled={busy || totpCode.length !== 6}
-                  className="w-full btn-cobalt py-3 rounded-xl text-xs font-black cursor-pointer"
+          {shownError && (
+            <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs font-bold text-loss space-y-2 leading-relaxed">
+              <p>{shownError}</p>
+              {twDappDeepLink && (
+                <a
+                  href={twDappDeepLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-jade border border-emerald-500/40 text-[11px] font-black"
                 >
-                  {busy ? '...' : isFa ? 'تایید و ورود' : 'Verify & Sign In'}
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{isFa ? 'باز کردن در Trust Wallet' : 'Open in Trust Wallet'}</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {challengeToken ? (
+            <form onSubmit={submit2faVerify} className="space-y-4">
+              {challengeType === 'SECONDARY_PASSWORD' ? (
+                <>
+                  <div className="surface-soft rounded-2xl p-4 border hairline space-y-2">
+                    <div className="flex items-center gap-2 text-sm font-black text-main">
+                      <KeyRound className="w-4 h-4 text-brand" />
+                      <span>{isFa ? 'رمز دوم امنیتی را وارد کنید' : 'Enter Second-Step Password'}</span>
+                    </div>
+                    <p className="text-[11px] text-dim leading-relaxed">
+                      {isFa
+                        ? 'پس از تایید، می‌توانید نام کاربری، رمز جدید و کد Google Authenticator را تنظیم کنید.'
+                        : 'After verifying, you will set your new login details and Google Authenticator 2FA.'}
+                    </p>
+                  </div>
+
+                  <div className="relative" dir="ltr">
+                    <Lock className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="password"
+                      autoFocus
+                      required
+                      dir="ltr"
+                      value={secondaryPwd}
+                      onChange={(e) => setSecondaryPwd(e.target.value)}
+                      placeholder={isFa ? 'رمز دوم امنیتی مدیر' : 'Secondary admin password'}
+                      className="field pl-10 pr-3.5 text-sm font-mono-num text-left py-3"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={verifying2fa || secondaryPwd.trim().length < 1}
+                    className="btn-gold w-full py-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {verifying2fa && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{isFa ? 'تایید و ادامه' : 'Verify & Continue'}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="surface-soft rounded-2xl p-4 border hairline space-y-2">
+                    <div className="flex items-center gap-2 text-sm font-black text-main">
+                      <Smartphone className="w-4 h-4 text-jade" />
+                      <span>{isFa ? 'کد ۶ رقمی تایید دو مرحله‌ای' : 'Enter 6-Digit Authenticator Code'}</span>
+                    </div>
+                    <p className="text-[11px] text-dim leading-relaxed">
+                      {isFa
+                        ? 'برنامه Google Authenticator (یا Authy) را باز کنید و کد ۶ رقمی حساب دلارینو را وارد نمایید.'
+                        : 'Open Google Authenticator and enter the 6-digit code for your Dollarino account.'}
+                    </p>
+                  </div>
+
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoFocus
+                    maxLength={6}
+                    dir="ltr"
+                    value={totpCode}
+                    onChange={(e) =>
+                      setTotpCode(
+                        e.target.value
+                          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+                          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                          .replace(/\D/g, '')
+                          .slice(0, 6)
+                      )
+                    }
+                    placeholder="000000"
+                    className="field text-center text-2xl font-mono-num tracking-[0.45em] py-3"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={verifying2fa || totpCode.trim().length !== 6}
+                    className="btn-gold w-full py-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {verifying2fa && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{isFa ? 'تایید و ورود' : 'Verify & Sign In'}</span>
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setChallengeToken(null);
+                  setChallengeType('TOTP');
+                  setTotpCode('');
+                  setSecondaryPwd('');
+                  setError(null);
+                }}
+                className="w-full py-2 text-[11px] font-bold text-dim hover:text-main"
+              >
+                {isFa ? 'بازگشت به صفحه ورود' : 'Back to Sign In'}
+              </button>
+            </form>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 p-1 rounded-2xl surface-soft gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setError(null);
+                  }}
+                  className={`py-2.5 rounded-xl text-xs font-bold transition ${mode === 'login' ? 'btn-gold' : 'text-dim hover:text-main'}`}
+                >
+                  {isFa ? 'قبلاً حساب دارم (ورود)' : 'Sign In'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setChallengeToken(null);
-                    setTotpCode('');
+                    setMode('register');
+                    setError(null);
                   }}
-                  className="w-full py-2 text-xs font-bold text-dim hover:text-main cursor-pointer"
+                  className={`py-2.5 rounded-xl text-xs font-bold transition ${mode === 'register' ? 'btn-gold' : 'text-dim hover:text-main'}`}
                 >
-                  {isFa ? 'بازگشت' : 'Back'}
+                  {isFa ? 'ساخت حساب رایگان' : 'Create Free Account'}
                 </button>
-              </form>
-            ) : (
-              <>
-                {/* Google OAuth Quick Button */}
-                {p?.googleEnabled !== false && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      if (!p?.googleConfigured) {
-                        setError(
-                          isFa
-                            ? 'ورود مستقیم Google OAuth هنوز توسط مدیر در پنل تنظیم نشده است. می‌توانید از تب «جیمیل + کد تایید» استفاده کنید.'
-                            : 'Google OAuth Client ID is not configured in Admin Panel yet. Use Gmail + OTP below.'
-                        );
-                        return;
-                      }
-                      window.location.href = '/api/auth/google/start';
-                    }}
-                    className="w-full h-11 px-4 rounded-2xl bg-white dark:bg-white/95 text-slate-900 border border-slate-300/80 shadow-sm hover:brightness-95 flex items-center justify-center gap-2.5 text-xs font-black transition cursor-pointer"
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-                      <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-                      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-                    </svg>
-                    <span>{isFa ? 'ادامه با حساب جیمیل (Google)' : 'Continue with Google'}</span>
-                  </button>
-                )}
+              </div>
 
-                <div className="flex items-center gap-3 text-[10.5px] font-bold text-dim">
-                  <div className="flex-1 h-px bg-[var(--glass-border)]" />
-                  <span>{isFa ? 'یا انتخاب روش ورود' : 'OR CHOOSE METHOD'}</span>
-                  <div className="flex-1 h-px bg-[var(--glass-border)]" />
-                </div>
-
-                {/* Clean 4-Method Segmented Control */}
-                <div className="grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl surface-soft">
-                  {[
-                    { id: 'email_otp' as const, label: isFa ? 'جیمیل OTP' : 'Gmail OTP', icon: <Mail className="w-4 h-4" /> },
-                    { id: 'telegram' as const, label: isFa ? 'تلگرام' : 'Telegram', icon: <TelegramSvg className="w-4 h-4" /> },
-                    { id: 'wallet' as const, label: isFa ? 'کیف‌پول' : 'Wallet', icon: <Wallet className="w-4 h-4" /> },
-                    { id: 'password' as const, label: isFa ? 'رمز عبور' : 'Password', icon: <KeyRound className="w-4 h-4" /> },
-                  ].map((m) => {
-                    const active = tab === m.id;
-                    return (
+              {mode === 'register' ? (
+                <div className="space-y-4">
+                  {!hasAnySignupMethod && providersLoaded ? (
+                    <div className="surface-soft rounded-2xl p-4 border hairline text-xs text-sub leading-relaxed space-y-2.5">
+                      <div className="flex items-center gap-2 font-black text-main">
+                        <ShieldCheck className="w-4 h-4 text-brand shrink-0" />
+                        <span>{isFa ? 'ثبت‌نام موقتاً بسته است' : 'Registration Is Temporarily Closed'}</span>
+                      </div>
+                      <p className="text-[11px] text-dim">
+                        {isFa
+                          ? 'در حال حاضر فقط ورود برای کاربران فعلی یا مدیر سایت فعال است.'
+                          : 'Only existing account sign-in is enabled right now.'}
+                      </p>
                       <button
-                        key={m.id}
                         type="button"
                         onClick={() => {
-                          setTab(m.id);
+                          setMode('login');
                           setError(null);
                         }}
-                        className={`py-2.5 px-1.5 rounded-xl text-[10.5px] font-black flex flex-col items-center justify-center gap-1.5 transition cursor-pointer ${
-                          active
-                            ? 'btn-cobalt shadow-sm'
-                            : 'text-sub hover:text-main hover:bg-black/5 dark:hover:bg-white/5'
-                        }`}
+                        className="btn-gold w-full py-2.5 rounded-xl text-xs font-black"
                       >
-                        {m.icon}
-                        <span className="truncate max-w-full">{m.label}</span>
+                        {isFa ? 'رفتن به صفحه ورود' : 'Go to Sign In'}
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="rounded-2xl p-3.5 bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-main leading-relaxed flex items-start gap-2.5">
+                        <Sparkles className="w-4 h-4 text-jade shrink-0 mt-0.5" />
+                        <span>
+                          {isFa
+                            ? 'شروع کاملاً رایگان است! بلافاصله ۱۰,۰۰۰ دلار پول آزمایشی می‌گیری تا بدون هیچ ریسکی تمرین کنی.'
+                            : '100% free to start! You get $10,000 in play money right away so you can practice with zero risk.'}
+                        </span>
+                      </div>
 
-                {/* Tab 1: Gmail + OTP */}
-                {tab === 'email_otp' && (
-                  <div className="space-y-3">
-                    {!otpSent ? (
-                      <form onSubmit={handleSendOtp} className="space-y-3">
-                        <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold text-sub">
-                            {isFa
-                              ? 'جیمیل خود را وارد کنید (ورود یا ثبت‌نام بدون نیاز به رمز):'
-                              : 'Enter your Gmail address for instant passwordless verification:'}
-                          </label>
-                          <div className="relative">
-                            <Mail className="w-4 h-4 text-dim absolute top-1/2 -translate-y-1/2 start-3.5" />
+                      {providers.publicSignupEnabled && (
+                        <form onSubmit={submitEmailRegister} className="space-y-2.5">
+                          <div className="text-[11px] font-bold text-main flex items-center justify-between">
+                            <span>{isFa ? 'روش ساده با ایمیل (پیشنهاد برای تازه‌کارها):' : 'Quick Email Signup (Recommended):'}</span>
+                            <span className="text-[10px] text-jade font-bold">{isFa ? '۲۰ ثانیه' : '20 sec'}</span>
+                          </div>
+                          <div className="relative" dir="ltr">
+                            <User className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="text"
+                              required
+                              minLength={2}
+                              dir={isFa && !regUsername ? 'rtl' : 'ltr'}
+                              value={regUsername}
+                              onChange={(e) => setRegUsername(e.target.value)}
+                              placeholder={isFa ? 'نام کاربری انگلیسی (مثلاً ali123)' : 'Pick a username (e.g. alex123)'}
+                              className={`field pl-10 pr-3.5 text-xs ${isFa && !regUsername ? 'text-right' : 'text-left'}`}
+                            />
+                          </div>
+                          <div className="relative" dir="ltr">
+                            <Mail className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
                               type="email"
-                              value={otpEmail}
-                              onChange={(e) => setOtpEmail(e.target.value)}
-                              placeholder="name@gmail.com"
-                              dir="ltr"
-                              className="w-full ps-10 pe-3.5 py-3 field text-xs"
                               required
+                              dir={isFa && !regEmail ? 'rtl' : 'ltr'}
+                              value={regEmail}
+                              onChange={(e) => setRegEmail(e.target.value)}
+                              placeholder={isFa ? 'ایمیل شما (مثلاً name@gmail.com)' : 'Your email (name@gmail.com)'}
+                              className={`field pl-10 pr-3.5 text-xs ${isFa && !regEmail ? 'text-right' : 'text-left'}`}
+                            />
+                          </div>
+                          <div className="relative" dir="ltr">
+                            <Lock className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="password"
+                              required
+                              minLength={6}
+                              dir={isFa && !regPassword ? 'rtl' : 'ltr'}
+                              value={regPassword}
+                              onChange={(e) => setRegPassword(e.target.value)}
+                              placeholder={isFa ? 'رمز عبور دلخواه (حداقل ۶ حرف یا عدد)' : 'Create password (min 6 chars)'}
+                              className={`field pl-10 pr-3.5 text-xs ${isFa && !regPassword ? 'text-right' : 'text-left'}`}
+                            />
+                          </div>
+                          <div className="space-y-1 pt-0.5">
+                            <label className="text-[11px] font-bold text-sub flex items-center justify-between">
+                              <span>{isFa ? 'کد دعوت از دوست (اختیاری)' : 'Friend Referral Code (Optional)'}</span>
+                              {cleanRef && <span className="text-[10px] text-jade font-bold">{isFa ? 'فعال شد ✓' : 'Applied ✓'}</span>}
+                            </label>
+                            <div className="relative" dir="ltr">
+                              <Gift className="w-4 h-4 text-jade absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                type="text"
+                                dir={isFa && !referralCode ? 'rtl' : 'ltr'}
+                                value={referralCode}
+                                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                                placeholder={isFa ? 'کد دعوت از دوست (اگر داری اینجا بنویس)' : 'Friend referral code (optional)'}
+                                className={`field pl-10 pr-3.5 text-xs font-mono-num ${isFa && !referralCode ? 'text-right' : 'text-left'}`}
+                              />
+                            </div>
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={loading}
+                            className="btn-gold w-full py-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 shadow-lg"
+                          >
+                            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                            <span>{isFa ? 'ساخت حساب رایگان و دریافت ۱۰,۰۰۰ دلار تمرینی' : 'Create Free Account & Get $10,000 Play Money'}</span>
+                          </button>
+                        </form>
+                      )}
+
+                      {!providers.publicSignupEnabled && (
+                        <div className="space-y-1.5">
+                          <label className="text-[11px] font-bold text-sub block">
+                            {isFa ? 'کد دعوت از دوست (اختیاری):' : 'Friend Referral Code (Optional):'}
+                          </label>
+                          <div className="relative" dir="ltr">
+                            <Gift className="w-4 h-4 text-jade absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="text"
+                              dir={isFa && !referralCode ? 'rtl' : 'ltr'}
+                              value={referralCode}
+                              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                              placeholder={isFa ? 'کد دعوت از دوست (اگر داری اینجا بنویس)' : 'Optional invite code'}
+                              className={`field pl-10 pr-3.5 text-xs font-mono-num ${isFa && !referralCode ? 'text-right' : 'text-left'}`}
                             />
                           </div>
                         </div>
-                        <button
-                          type="submit"
-                          disabled={busy}
-                          className="w-full btn-cobalt py-3 rounded-2xl text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                          {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-                          <span>{isFa ? 'ارسال کد تایید ۶ رقمی' : 'Send 6-Digit Verification Code'}</span>
-                        </button>
-                      </form>
-                    ) : (
-                      <form onSubmit={handleVerifyOtp} className="space-y-3">
-                        {otpPreviewCode && (
-                          <div className="p-3 rounded-2xl bg-blue-500/12 border border-blue-500/30 flex items-center justify-between text-xs">
-                            <span className="font-bold text-blue-600 dark:text-sky-300">
-                              {isFa ? 'کد تایید (کلیک برای کپی خودکار):' : 'Preview Code (click to autofill):'}
+                      )}
+
+                      {hasAnyExternalMethod && (
+                        <div className="space-y-2.5 pt-1">
+                          <div className="relative py-1 flex items-center justify-center">
+                            <div className="border-t hairline w-full" />
+                            <span className="px-3 text-[10px] font-bold text-dim bg-[var(--panel)] shrink-0">
+                              {isFa ? 'یا ثبت‌نام با یک کلیک از طریق' : 'OR SIGN UP FAST WITH'}
                             </span>
+                            <div className="border-t hairline w-full" />
+                          </div>
+
+                          {renderTelegramQuickCard(false)}
+
+                          {providers.googleAuthEnabled && (
                             <button
                               type="button"
-                              onClick={() => setOtpCode(otpPreviewCode)}
-                              className="font-black num text-sm tracking-widest px-3 py-1 rounded-xl bg-blue-600 text-white cursor-pointer"
+                              onClick={handleGoogleAuth}
+                              disabled={googleLoading}
+                              className={`w-full rounded-2xl p-3.5 border text-start flex items-center justify-between gap-3 transition ${
+                                providers.googleConfigured
+                                  ? 'bg-white/10 hover:bg-white/15 border-white/25'
+                                  : 'surface-soft border-white/10 opacity-85 hover:opacity-100'
+                              }`}
                             >
-                              {otpPreviewCode}
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-white grid place-items-center shrink-0 shadow-sm">
+                                  <GoogleColorLogo size={20} />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-black text-main">
+                                    {isFa ? 'ادامه با حساب گوگل (Gmail)' : 'Continue with Google'}
+                                  </div>
+                                  <p className="text-[11px] text-dim truncate">
+                                    {providers.googleConfigured
+                                      ? isFa
+                                        ? 'ورود سریع و مطمئن با جیمیل شما'
+                                        : 'Instant sign-in with your Gmail'
+                                      : isFa
+                                        ? 'به‌زودی فعال می‌شود (فعلاً با ایمیل وارد شوید)'
+                                        : 'Coming soon (sign in with email above)'}
+                                  </p>
+                                </div>
+                              </div>
+                              {googleLoading ? <Loader2 className="w-4 h-4 animate-spin text-main shrink-0" /> : <ExternalLink className="w-4 h-4 text-dim shrink-0" />}
                             </button>
-                          </div>
-                        )}
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={otpCode}
-                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="000000"
-                          dir="ltr"
-                          className="w-full text-center tracking-[0.45em] text-lg font-black num py-3 field"
-                          required
-                        />
-                        <button
-                          type="submit"
-                          disabled={busy || otpCode.length !== 6}
-                          className="w-full btn-cobalt py-3 rounded-2xl text-xs font-black cursor-pointer"
-                        >
-                          {busy ? '...' : isFa ? 'تایید کد و ورود به دلارینو' : 'Verify & Enter Dollarino'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOtpSent(false);
-                            setOtpCode('');
-                          }}
-                          className="w-full py-1.5 text-[11px] font-bold text-dim hover:text-main cursor-pointer"
-                        >
-                          {isFa ? 'تغییر ایمیل / ارسال مجدد' : 'Change email / resend'}
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                )}
+                          )}
 
-                {/* Tab 2: Telegram */}
-                {tab === 'telegram' && (
-                  <div className="space-y-3.5 text-center">
-                    <div className="surface-soft rounded-2xl p-4 space-y-2">
-                      <div className="w-12 h-12 rounded-2xl bg-[#229ED9]/15 text-[#229ED9] mx-auto grid place-items-center">
-                        <TelegramSvg className="w-6 h-6" />
-                      </div>
-                      <div className="text-xs font-black">
-                        {isFa ? 'ورود سریع و یک‌کلیکی با تلگرام' : 'Instant One-Tap Telegram Login'}
-                      </div>
-                      <p className="text-[11px] text-sub leading-relaxed">
-                        {isFa
-                          ? 'ربات رسمی دلارینو باز می‌شود؛ با زدن دکمه Start به‌طور خودکار وارد حساب خود می‌شوید.'
-                          : 'Opens the official Dollarino Telegram Bot — tap Start to authenticate automatically.'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleTelegramStart}
-                      className="w-full py-3 rounded-2xl bg-[#229ED9] hover:bg-[#1e8ec4] text-white text-xs font-black flex items-center justify-center gap-2 shadow-lg shadow-[#229ED9]/25 transition cursor-pointer"
-                    >
-                      <TelegramSvg className="w-4 h-4" />
-                      <span>{isFa ? 'اتصال و ورود با تلگرام' : 'Continue with Telegram'}</span>
-                    </button>
-                    {tgDeepLink && (
-                      <div className="p-3 rounded-2xl surface-soft border border-[#229ED9]/35 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-center gap-2 font-bold text-[#229ED9]">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>{isFa ? 'در انتظار زدن Start در ربات تلگرام...' : 'Waiting for /start in Telegram Bot...'}</span>
+                          {providers.walletAuthEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => void handleWalletAuth()}
+                              disabled={walletLoading}
+                              className="w-full rounded-2xl p-3.5 bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/35 text-start flex items-center justify-between gap-3 transition"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 grid place-items-center shrink-0">
+                                  <WalletLogo wallet="trustwallet" size={24} />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-black text-main">
+                                    {isFa ? 'اتصال کیف‌پول شخصی (Trust Wallet)' : 'Connect Personal Wallet (Trust Wallet)'}
+                                  </div>
+                                  <p className="text-[11px] text-dim leading-relaxed">
+                                    {isFa ? 'رایگان و بدون کارمزد · برای وقتی خودت کیف‌پول داری' : 'Free & 0 gas · Great if you already have a wallet'}
+                                  </p>
+                                </div>
+                              </div>
+                              {walletLoading ? <Loader2 className="w-4 h-4 animate-spin text-jade shrink-0" /> : <Wallet className="w-4 h-4 text-jade shrink-0" />}
+                            </button>
+                          )}
                         </div>
-                        <a
-                          href={tgDeepLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[11px] underline text-blue-500 font-bold"
-                        >
-                          {isFa ? 'باز کردن مجدد ربات تلگرام' : 'Re-open Telegram Bot'}
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Tab 3: Real Brand Wallet Sign-In */}
-                {tab === 'wallet' && (
-                  <div className="space-y-2.5">
-                    <p className="text-[11px] text-sub leading-relaxed">
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : forgotMode ? (
+                <div className="space-y-3.5">
+                  <div className="surface-soft rounded-2xl p-3.5 text-[11px] text-sub leading-relaxed space-y-1">
+                    <div className="font-black text-main flex items-center gap-1.5">
+                      <KeyRound className="w-4 h-4 text-brand" />
+                      <span>{isFa ? 'بازیابی رمز عبور فراموش‌شده' : 'Recover Forgotten Password'}</span>
+                    </div>
+                    <p className="text-dim">
                       {isFa
-                        ? 'ورود مستقیم با امضای رمزنگاری بدون کارمزد (Zero-Gas) از کیف‌پول شخصی:'
-                        : 'Zero-gas cryptographic wallet login across EVM, Solana & TRON:'}
+                        ? 'اگر حساب به تلگرام وصل باشد لینک ورود به ربات ارسال می‌شود؛ وگرنه کد ۶ رقمی به ایمیل فرستاده می‌شود.'
+                        : 'If Telegram is linked we send a 1-click bot link; otherwise a 6-digit reset code is emailed.'}
                     </p>
-
-                    {[
-                      {
-                        wallet: 'trustwallet' as const,
-                        title: 'Trust Wallet / EVM',
-                        sub: isFa ? 'اتریوم، BSC، Base، آربیتروم' : 'Ethereum, BSC, Base, Arbitrum',
-                        chains: ['ethereum', 'bsc', 'base'] as const,
-                        onClick: () => void handleWalletSignIn('evm', 'trustwallet'),
-                      },
-                      {
-                        wallet: 'metamask' as const,
-                        title: 'MetaMask / OKX / Rabby',
-                        sub: isFa ? 'تمامی ولت‌های مرورگر EVM' : 'All EVM Browser Extensions',
-                        chains: ['ethereum', 'bsc'] as const,
-                        onClick: () => void handleWalletSignIn('evm', 'metamask'),
-                      },
-                      {
-                        wallet: 'phantom' as const,
-                        title: 'Phantom / Solana',
-                        sub: isFa ? 'شبکه سولانا (SOL / SPL)' : 'Solana Network (Ed25519)',
-                        chains: ['solana'] as const,
-                        onClick: () => void handleWalletSignIn('solana', 'phantom'),
-                      },
-                      {
-                        wallet: 'tronlink' as const,
-                        title: 'TronLink / TRON',
-                        sub: isFa ? 'شبکه ترون (TRX / TRC20)' : 'TRON Network (TRC20)',
-                        chains: ['tron'] as const,
-                        onClick: () => void handleWalletSignIn('tron'),
-                      },
-                    ].map((item) => (
-                      <button
-                        key={item.title}
-                        type="button"
-                        disabled={busy}
-                        onClick={item.onClick}
-                        className="w-full p-3 rounded-2xl surface-soft border border-[var(--glass-border)] hover:border-blue-500/50 transition flex items-center justify-between gap-3 cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <WalletLogo wallet={item.wallet} size={36} />
-                          <div className="text-start min-w-0">
-                            <div className="text-xs font-black text-main truncate">{item.title}</div>
-                            <div className="text-[10.5px] text-dim truncate">{item.sub}</div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <div className="flex items-center -space-x-1 rtl:space-x-reverse">
-                            {item.chains.map((c) => (
-                              <ChainLogo key={c} chain={c} size={18} />
-                            ))}
-                          </div>
-                          {isFa ? <ChevronLeft className="w-4 h-4 text-dim" /> : <ChevronRight className="w-4 h-4 text-dim" />}
-                        </div>
-                      </button>
-                    ))}
                   </div>
-                )}
 
-                {/* Tab 4: Username/Email + Password */}
-                {tab === 'password' && (
-                  <form onSubmit={handlePasswordSubmit} className="space-y-3">
-                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl surface-soft">
-                      <button
-                        type="button"
-                        onClick={() => setPwdMode('login')}
-                        className={`py-2 rounded-lg text-xs font-black transition cursor-pointer ${
-                          pwdMode === 'login' ? 'bg-blue-500 text-white shadow-sm' : 'text-dim hover:text-main'
-                        }`}
-                      >
-                        {isFa ? 'ورود به حساب' : 'Sign In'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPwdMode('register')}
-                        className={`py-2 rounded-lg text-xs font-black transition cursor-pointer ${
-                          pwdMode === 'register' ? 'bg-blue-500 text-white shadow-sm' : 'text-dim hover:text-main'
-                        }`}
-                      >
-                        {isFa ? 'ثبت‌نام جدید' : 'Create Account'}
-                      </button>
+                  {forgotMessage && (
+                    <div className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-jade leading-relaxed">
+                      {forgotMessage}
                     </div>
+                  )}
 
-                    {pwdMode === 'register' ? (
-                      <>
-                        <div className="relative">
-                          <Mail className="w-4 h-4 text-dim absolute top-1/2 -translate-y-1/2 start-3.5" />
-                          <input
-                            type="email"
-                            value={regEmail}
-                            onChange={(e) => setRegEmail(e.target.value)}
-                            placeholder={isFa ? 'جیمیل / ایمیل' : 'Gmail / Email'}
-                            dir="ltr"
-                            className="w-full ps-10 pe-3.5 py-2.5 field text-xs"
-                            required
-                          />
-                        </div>
-                        <div className="relative">
-                          <User className="w-4 h-4 text-dim absolute top-1/2 -translate-y-1/2 start-3.5" />
-                          <input
-                            type="text"
-                            value={regUsername}
-                            onChange={(e) => setRegUsername(e.target.value)}
-                            placeholder={isFa ? 'نام کاربری (اختیاری)' : 'Username (optional)'}
-                            dir="ltr"
-                            className="w-full ps-10 pe-3.5 py-2.5 field text-xs"
-                          />
-                        </div>
-                      </>
-                    ) : (
-                      <div className="relative">
-                        <User className="w-4 h-4 text-dim absolute top-1/2 -translate-y-1/2 start-3.5" />
+                  {forgotStep === 'request' ? (
+                    <div className="space-y-3">
+                      <div className="relative" dir="ltr">
+                        <User className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
-                          value={identifier}
-                          onChange={(e) => setIdentifier(e.target.value)}
-                          placeholder={isFa ? 'ایمیل یا نام کاربری (مثلاً owner)' : 'Email or username (e.g. owner)'}
-                          dir="ltr"
-                          className="w-full ps-10 pe-3.5 py-2.5 field text-xs"
-                          required
+                          dir={isFa && !forgotIdentifier ? 'rtl' : 'ltr'}
+                          value={forgotIdentifier}
+                          onChange={(e) => setForgotIdentifier(e.target.value)}
+                          placeholder={isFa ? 'ایمیل یا نام کاربری حساب' : 'Email or username'}
+                          className={`field pl-10 pr-3.5 text-xs ${isFa && !forgotIdentifier ? 'text-right' : 'text-left'}`}
                         />
                       </div>
-                    )}
-
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-dim absolute top-1/2 -translate-y-1/2 start-3.5" />
+                      <button
+                        type="button"
+                        disabled={forgotBusy || !forgotIdentifier.trim()}
+                        onClick={async () => {
+                          setError(null);
+                          setForgotMessage(null);
+                          setForgotBusy(true);
+                          try {
+                            const res = await apiFetch<{ ok: boolean; method?: string; message?: string }>(
+                              '/api/auth/password-reset/request',
+                              {
+                                method: 'POST',
+                                body: JSON.stringify({ identifier: forgotIdentifier.trim() }),
+                              }
+                            );
+                            setForgotMessage(
+                              res.message ||
+                                (isFa ? 'لینک یا کد بازیابی ارسال شد.' : 'Recovery message sent.')
+                            );
+                            if (res.method === 'email_otp') {
+                              setForgotStep('confirm');
+                            }
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : 'Recovery request failed');
+                          } finally {
+                            setForgotBusy(false);
+                          }
+                        }}
+                        className="btn-gold w-full py-3 rounded-2xl text-xs font-black flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        {forgotBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                        <span>{isFa ? 'ارسال لینک / کد بازیابی' : 'Send Recovery Link / Code'}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
                       <input
-                        type={showPwd ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={isFa ? 'رمز عبور (حداقل ۶ کاراکتر)' : 'Password (6+ chars)'}
+                        type="text"
+                        inputMode="numeric"
                         dir="ltr"
-                        className="w-full ps-10 pe-10 py-2.5 field text-xs"
-                        required
+                        maxLength={6}
+                        value={forgotCode}
+                        onChange={(e) =>
+                          setForgotCode(
+                            e.target.value
+                              .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+                              .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                              .replace(/\D/g, '')
+                              .slice(0, 6)
+                          )
+                        }
+                        placeholder="000000"
+                        className="field text-center font-mono-num tracking-[0.4em] text-base"
+                      />
+                      <input
+                        type="password"
+                        minLength={6}
+                        dir={isFa && !forgotNewPassword ? 'rtl' : 'ltr'}
+                        value={forgotNewPassword}
+                        onChange={(e) => setForgotNewPassword(e.target.value)}
+                        placeholder={isFa ? 'رمز عبور جدید (حداقل ۶ حرف)' : 'New password (min 6 chars)'}
+                        className={`field text-xs ${isFa && !forgotNewPassword ? 'text-right' : 'text-left'}`}
                       />
                       <button
                         type="button"
-                        onClick={() => setShowPwd((v) => !v)}
-                        className="absolute top-1/2 -translate-y-1/2 end-3 text-dim hover:text-main cursor-pointer"
+                        disabled={forgotBusy || forgotCode.length !== 6 || forgotNewPassword.length < 6}
+                        onClick={async () => {
+                          setError(null);
+                          setForgotBusy(true);
+                          try {
+                            const res = await apiFetch<{ ok: boolean; message?: string }>(
+                              '/api/auth/password-reset/confirm',
+                              {
+                                method: 'POST',
+                                body: JSON.stringify({
+                                  identifier: forgotIdentifier.trim(),
+                                  code: forgotCode,
+                                  newPassword: forgotNewPassword,
+                                }),
+                              }
+                            );
+                            const okText = res.message || (isFa ? 'رمز عبور با موفقیت تغییر یافت! اکنون با رمز جدید وارد شوید.' : 'Password reset! Sign in with your new password.');
+                            setForgotMessage(okText);
+                            setLoginNotice(okText);
+                            setForgotMode(false);
+                            setForgotStep('request');
+                            setIdentifier(forgotIdentifier.trim());
+                            setPassword('');
+                            setForgotCode('');
+                            setForgotNewPassword('');
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : 'Reset confirm failed');
+                          } finally {
+                            setForgotBusy(false);
+                          }
+                        }}
+                        className="btn-emerald w-full py-3 rounded-2xl text-xs font-black disabled:opacity-50"
                       >
-                        {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        {forgotBusy ? '...' : isFa ? 'ثبت رمز عبور جدید و ورود' : 'Set New Password'}
                       </button>
                     </div>
+                  )}
 
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotMode(false);
+                      setForgotStep('request');
+                      setForgotMessage(null);
+                      setError(null);
+                    }}
+                    className="w-full py-2 text-[11px] font-bold text-sub hover:text-main transition"
+                  >
+                    {isFa ? 'بازگشت به ورود با رمز' : 'Back to Password Sign In'}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={submitPasswordLogin} className="space-y-3.5">
+                  {loginNotice && (
+                    <div className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-xs text-jade font-bold">
+                      {loginNotice}
+                    </div>
+                  )}
+                  <div className="surface-soft rounded-2xl p-3 text-[11px] text-sub leading-relaxed flex items-start gap-2">
+                    <KeyRound className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+                    <span>
+                      {isFa
+                        ? 'اگر قبلاً حساب ساخته‌اید، ایمیل (یا نام کاربری) و رمزتان را وارد کنید:'
+                        : 'Already have an account? Enter your email (or username) and password:'}
+                    </span>
+                  </div>
+
+                  <div className="relative" dir="ltr">
+                    <User className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      required
+                      dir={isFa && !identifier ? 'rtl' : 'ltr'}
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder={isFa ? 'ایمیل یا نام کاربری' : 'Email or username'}
+                      className={`field pl-10 pr-3.5 text-xs ${isFa && !identifier ? 'text-right' : 'text-left'}`}
+                    />
+                  </div>
+
+                  <div className="relative" dir="ltr">
+                    <Lock className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="password"
+                      required
+                      dir={isFa && !password ? 'rtl' : 'ltr'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={isFa ? 'رمز عبور' : 'Password'}
+                      className={`field pl-10 pr-3.5 text-xs ${isFa && !password ? 'text-right' : 'text-left'}`}
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
                     <button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full btn-cobalt py-3 rounded-2xl text-xs font-black cursor-pointer"
+                      type="button"
+                      onClick={() => {
+                        setForgotMode(true);
+                        setForgotStep('request');
+                        setForgotIdentifier(identifier);
+                        setForgotMessage(null);
+                        setError(null);
+                      }}
+                      className="text-[11px] font-bold text-brand hover:underline"
                     >
-                      {busy
-                        ? '...'
-                        : pwdMode === 'register'
-                          ? isFa
-                            ? 'ایجاد حساب کاربری و ورود'
-                            : 'Create Account & Continue'
-                          : isFa
-                            ? 'ورود با رمز عبور'
-                            : 'Sign In'}
+                      {isFa ? 'رمز عبورت را فراموش کرده‌ای؟' : 'Forgot password?'}
                     </button>
-                  </form>
-                )}
-              </>
-            )}
-          </div>
+                  </div>
+
+                  <button type="submit" disabled={loading} className="btn-gold w-full py-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2">
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{isFa ? 'ورود به حساب دلارینو' : 'Sign In to Dollarino'}</span>
+                  </button>
+
+                  {hasAnyExternalMethod && (
+                    <>
+                      <div className="relative py-1 flex items-center justify-center">
+                        <div className="border-t hairline w-full" />
+                        <span className="px-2.5 text-[10px] font-bold text-dim bg-[var(--panel)] shrink-0">
+                          {isFa ? 'یا ورود سریع با' : 'OR QUICK SIGN IN WITH'}
+                        </span>
+                        <div className="border-t hairline w-full" />
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {providers.walletAuthEnabled && (
+                          <button
+                            type="button"
+                            onClick={() => void handleWalletAuth()}
+                            disabled={walletLoading}
+                            className="flex-1 min-w-[96px] py-2.5 px-2.5 rounded-xl surface-soft hover:bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-main flex items-center justify-center gap-1.5"
+                          >
+                            <WalletLogo wallet="trustwallet" size={16} />
+                            <span>{isFa ? 'کیف‌پول' : 'Wallet'}</span>
+                          </button>
+                        )}
+                        {providers.googleAuthEnabled && (
+                          <button
+                            type="button"
+                            onClick={handleGoogleAuth}
+                            className="flex-1 min-w-[96px] py-2.5 px-2.5 rounded-xl surface-soft hover:bg-white/15 border border-white/20 text-[11px] font-bold text-main flex items-center justify-center gap-1.5"
+                          >
+                            <GoogleColorLogo size={15} />
+                            <span>Google</span>
+                          </button>
+                        )}
+                        {renderTelegramQuickCard(true)}
+                      </div>
+                    </>
+                  )}
+                </form>
+              )}
+            </>
+          )}
+
+          <p className="text-[11px] text-dim flex items-center justify-center gap-1.5 pt-2 border-t hairline text-center">
+            <Bot className="w-3.5 h-3.5 text-brand shrink-0" />
+            <span>
+              {cleanBotUsername
+                ? `${isFa ? 'دستیار هوشمند دلارینو' : 'Dollarino Assistant'} · @${cleanBotUsername}`
+                : isFa
+                  ? 'دلارینو — شروع رایگان با ۱۰,۰۰۰ دلار پول آزمایشی'
+                  : 'Dollarino — Start Free With $10,000 Play Money'}
+            </span>
+          </p>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

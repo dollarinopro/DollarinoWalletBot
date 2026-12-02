@@ -1,45 +1,371 @@
 <!doctype html>
-<html lang="fa" dir="rtl" data-theme="cosmic" class="dark">
+<html lang="fa" dir="rtl" prefix="og: https://ogp.me/ns#" data-theme="cosmic" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-    <title>دلارینو ولت (Dollarino Wallet) — کپی‌ترید هوشمند ۲۴/۷ و رادار دکس</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>دلارینو (Dollarino) — ربات ترید هوشمند AI، تحلیل چارت و کیف‌پول DEX</title>
     <meta
       name="description"
-      content="پلتفرم کیف‌پول‌محور کپی‌ترید هوشمند ۲۴/۷ دلارینو متصل به تمام ولت‌های سازگار (Solana, Ethereum, Tron, BNB)، استراتژی سود مرکب با هوش مصنوعی و رادار لحظه‌ای دکس."
+      content="پلتفرم جامع ترید هوشمند ۲۴/۷ متصل به Trust Wallet DEX، Hyperliquid/GMX Perp و Multi-Chain DEX · کپی‌ترید هوشمند ولت‌ها با باکس مارجین اختصاصی و خزانه ۲۴/۷، سپر ضدراگ ۳ منبعی، سوآپ Multi-DApp، تحلیل عکس چارت AI و استراتژی دُرنا V1 · طراحی و توسعه توسط آوید کیا."
     />
+
+    <!-- Open Graph / Telegram / Instagram / WhatsApp / LinkedIn Link Preview -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="دلارینو ولت — کپی‌ترید هوشمند ۲۴/۷ و رادار دکس" />
-    <meta property="og:image" content="/dollarino-preview.jpg" />
-    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#eef3fc" media="(prefers-color-scheme: light)" />
-    <meta name="mobile-web-app-capable" content="yes" />
+    <meta property="og:site_name" content="دلارینو | Dollarino AI" />
+    <meta property="og:url" content="https://dollarino.pages.dev/" />
+    <meta property="og:title" content="دلارینو — ربات ترید هوشمند، کپی‌ترید ولت‌های نهنگ V2 و سپر ضدراگ" />
+    <meta
+      property="og:description"
+      content="کپی‌ترید ولت‌های هوشمند (Solana, Base, ETH, BSC, TON, TRON) با باکس مارجین جداگانه و خزانه ۲۴/۷ + سپر ضدراگ (GoPlus/Honeypot/RugCheck) + چت و تحلیل عکس چارت AI و اتصال به Trust Wallet DEX، Hyperliquid Perp و شبیه‌ساز دمو."
+    />
+    <meta property="og:image" content="https://dollarino.pages.dev/dollarino-preview.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="لوگو و پلتفرم ترید هوشمند دلارینو (Dollarino) — هوش مصنوعی، کپی‌ترید و کیف‌پول چندزنجیره‌ای DEX" />
+    <meta property="og:locale" content="fa_IR" />
+    <meta property="og:locale:alternate" content="en_US" />
+
+    <!-- Twitter / X / Telegram Large Preview Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="دلارینو — ربات ترید هوشمند ۲۴/۷، تحلیل چارت AI و کپی‌ترید" />
+    <meta
+      name="twitter:description"
+      content="ترید خودکار با هوش مصنوعی + چت اختصاصی و تحلیل عکس چارت با انتخاب مدل، معاملات Perp DEX و کیف‌پول Trust Wallet DEX در تلگرام و وب."
+    />
+    <meta name="twitter:image" content="https://dollarino.pages.dev/dollarino-preview.jpg" />
+    <meta name="twitter:image:alt" content="Dollarino AI Quant & Multi-Chain DEX Trading Platform" />
+
+    <meta name="author" content="آوید کیا (Avid Kiya) — @avidkiya / @avid_kiya" />
+    <meta name="theme-color" content="#050a1a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="دلارینو ولت" />
+    <meta name="apple-mobile-web-app-title" content="Dollarino" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="canonical" href="https://dollarino.pages.dev/" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-    <link rel="preload" href="/fonts/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin />
-    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('dollarino_copy_theme') || 'cosmic';
-          var isLight = t === 'paper';
+          var saved = localStorage.getItem('dollarino_look');
+          var valid = ['obsidian', 'paper', 'cosmic', 'midnight'];
+          var look = valid.indexOf(saved) >= 0
+            ? saved
+            : (localStorage.getItem('dollarino_theme') === 'light' ? 'paper' : 'cosmic');
           var d = document.documentElement;
-          d.setAttribute('data-theme', t);
+          d.setAttribute('data-theme', look);
+          var isLight = look === 'paper';
           d.classList.toggle('theme-light', isLight);
           d.classList.toggle('dark', !isLight);
-          var lang = localStorage.getItem('dollarino_copy_lang') || 'fa';
-          d.lang = lang;
-          d.dir = lang === 'en' ? 'ltr' : 'rtl';
+          d.style.colorScheme = isLight ? 'light' : 'dark';
         } catch (e) {}
       })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+    <style>
+      #dl-boot-splash {
+        position: relative;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        overflow: hidden;
+        font-family: 'Vazirmatn', 'Space Grotesk', system-ui, -apple-system, sans-serif;
+        background: linear-gradient(180deg, #0b1220 0%, #0d1628 100%);
+        color: #f8fafc;
+        user-select: none;
+      }
+      html.theme-light #dl-boot-splash {
+        background: linear-gradient(180deg, #f4f7fd 0%, #eaeff8 100%);
+        color: #0f172a;
+      }
+      .dl-boot-glow-top {
+        position: absolute;
+        top: -110px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 560px;
+        height: 360px;
+        border-radius: 9999px;
+        filter: blur(110px);
+        opacity: 0.30;
+        pointer-events: none;
+        background: radial-gradient(circle, #1652f0 0%, rgba(14, 165, 233, 0.45) 55%, transparent 80%);
+      }
+      .dl-boot-card {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 420px;
+        border-radius: 32px;
+        padding: 28px 24px;
+        text-align: center;
+        background: rgba(17, 27, 51, 0.88);
+        border: 1px solid rgba(56, 189, 248, 0.30);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(22px);
+      }
+      html.theme-light .dl-boot-card {
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid rgba(22, 82, 240, 0.24);
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+      }
+      .dl-boot-emblem {
+        position: relative;
+        width: 124px;
+        height: 124px;
+        margin: 0 auto 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .dl-boot-ring-1 {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 1px dashed rgba(56, 189, 248, 0.42);
+        animation: dlBootSpin 9s linear infinite;
+      }
+      .dl-boot-ring-1::after {
+        content: '';
+        position: absolute;
+        top: -4px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 9px;
+        height: 9px;
+        border-radius: 9999px;
+        background: #38bdf8;
+        box-shadow: 0 0 10px #38bdf8;
+      }
+      .dl-boot-ring-2 {
+        position: absolute;
+        inset: 12px;
+        border-radius: 9999px;
+        border: 1px solid rgba(22, 82, 240, 0.42);
+        animation: dlBootSpinRev 5.5s linear infinite;
+      }
+      .dl-boot-ring-2::after {
+        content: '';
+        position: absolute;
+        bottom: -4px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background: #10d856;
+        box-shadow: 0 0 10px #10d856;
+      }
+      .dl-boot-logo-box {
+        position: relative;
+        width: 80px;
+        height: 80px;
+        border-radius: 24px;
+        background: linear-gradient(135deg, rgba(22, 82, 240, 0.18), rgba(14, 165, 233, 0.12));
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 14px 32px rgba(22, 82, 240, 0.22);
+        animation: dlBootFloat 3.4s ease-in-out infinite;
+      }
+      .dl-boot-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #60a5fa;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        margin-bottom: 8px;
+      }
+      html.theme-light .dl-boot-badge {
+        color: #1652f0;
+        background: rgba(22, 82, 240, 0.08);
+        border-color: rgba(22, 82, 240, 0.2);
+      }
+      .dl-boot-title {
+        margin: 0;
+        font-size: 26px;
+        font-weight: 900;
+        line-height: 1.2;
+      }
+      .dl-boot-sub {
+        margin: 6px auto 22px;
+        max-width: 280px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #9eb0cc;
+      }
+      html.theme-light .dl-boot-sub {
+        color: #475569;
+      }
+      .dl-boot-progress-box {
+        border-radius: 18px;
+        padding: 14px 16px;
+        background: rgba(255, 255, 255, 0.055);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        text-align: start;
+      }
+      html.theme-light .dl-boot-progress-box {
+        background: rgba(15, 23, 42, 0.04);
+        border-color: rgba(30, 58, 138, 0.14);
+      }
+      .dl-boot-progress-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .dl-boot-status {
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .dl-boot-pct {
+        font-family: 'Space Grotesk', monospace;
+        font-size: 14px;
+        font-weight: 800;
+        color: #60a5fa;
+        font-variant-numeric: tabular-nums;
+      }
+      html.theme-light .dl-boot-pct {
+        color: #1652f0;
+      }
+      .dl-boot-track {
+        direction: ltr;
+        height: 10px;
+        width: 100%;
+        border-radius: 9999px;
+        background: rgba(15, 23, 42, 0.55);
+        overflow: hidden;
+      }
+      html.theme-light .dl-boot-track {
+        background: rgba(148, 163, 184, 0.35);
+      }
+      .dl-boot-fill {
+        position: relative;
+        height: 100%;
+        width: 18%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #1652f0 0%, #0ea5e9 55%, #10d856 100%);
+        transition: width 140ms ease-out;
+        overflow: hidden;
+      }
+      .dl-boot-fill::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 50%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+        animation: dlBootShine 1.8s ease-in-out infinite;
+      }
+      @keyframes dlBootSpin { to { transform: rotate(360deg); } }
+      @keyframes dlBootSpinRev { to { transform: rotate(-360deg); } }
+      @keyframes dlBootFloat {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-6px); }
+      }
+      @keyframes dlBootShine {
+        0% { transform: translateX(-120%); }
+        100% { transform: translateX(300%); }
+      }
+      @media (max-width: 1024px) {
+        .dl-boot-card {
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
+        }
+        .dl-boot-glow-top {
+          filter: blur(36px);
+        }
+      }
+    </style>
   </head>
-  <body class="antialiased selection:bg-blue-500/30">
-    <div id="root"></div>
+  <body class="antialiased">
+    <div id="root">
+      <div id="dl-boot-splash" aria-busy="true">
+        <div class="dl-boot-glow-top"></div>
+        <div class="dl-boot-card">
+          <div class="dl-boot-emblem">
+            <div class="dl-boot-ring-1"></div>
+            <div class="dl-boot-ring-2"></div>
+            <div class="dl-boot-logo-box">
+              <img src="/logo-sm.webp" alt="Dollarino" width="54" height="54" style="object-fit:contain" />
+            </div>
+          </div>
+          <div class="dl-boot-badge">
+            <span style="width:6px;height:6px;border-radius:9999px;background:#10d856;display:inline-block"></span>
+            <bdi dir="ltr">DOLLARINO AI · V11.7</bdi>
+          </div>
+          <h1 class="dl-boot-title">دلارینو</h1>
+          <p class="dl-boot-sub">دستیار ترید هوشمند ۲۴/۷، کپی‌ترید ولت‌ها و کیف‌پول چندزنجیره‌ای DEX</p>
+          <div class="dl-boot-progress-box">
+            <div class="dl-boot-progress-head">
+              <span class="dl-boot-status" id="dl-boot-status">در حال راه‌اندازی هسته اپلیکیشن...</span>
+              <span class="dl-boot-pct" dir="ltr" id="dl-boot-pct">18%</span>
+            </div>
+            <div class="dl-boot-track">
+              <div class="dl-boot-fill" id="dl-boot-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var isEn = false;
+        try { isEn = localStorage.getItem('dollarino_lang') === 'en'; } catch (e) {}
+        if (isEn) {
+          var sp = document.getElementById('dl-boot-splash');
+          if (sp) sp.setAttribute('dir', 'ltr');
+          var t = document.querySelector('.dl-boot-title');
+          var s = document.querySelector('.dl-boot-sub');
+          var st = document.getElementById('dl-boot-status');
+          if (t) t.textContent = 'Dollarino';
+          if (s) s.textContent = '24/7 AI Quant Trading, Smart Wallet Copy & Multi-Chain Trust DEX';
+          if (st) st.textContent = 'Initializing core modules & interface...';
+        }
+        var p = 18;
+        window.__dollarinoBootPct = p;
+        window.__dollarinoBootTimer = window.setInterval(function () {
+          var pctEl = document.getElementById('dl-boot-pct');
+          var fillEl = document.getElementById('dl-boot-fill');
+          if (!pctEl || !fillEl) {
+            window.clearInterval(window.__dollarinoBootTimer);
+            window.__dollarinoBootTimer = undefined;
+            return;
+          }
+          if (p < 48) {
+            p = Math.min(48, p + Math.max(0.6, (48 - p) * 0.14));
+            window.__dollarinoBootPct = p;
+            var r = Math.round(p);
+            pctEl.textContent = r + '%';
+            fillEl.style.width = r + '%';
+          }
+        }, 75);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js" async></script>
   </body>
 </html>

@@ -19,36 +19,43 @@ export function resolveEngineDisplayLabel(engineKey?: string | null, explicitLab
     case 'ai_agent':
       return '🧠 هوش مصنوعی دلارینو';
     case 'my_custom_ai':
-      return '🤖 ایجنت AI آموزش‌دیده شخصی';
+      return '🤖 هوش مصنوعی خام (شخصی)';
     case 'copy_trade':
     case 'copy_trader':
-      return '🏆 کپی‌ترید نهنگ‌های تاییدشده';
-    case 'astra_pulse_v1':
-      return '🎯 استراتژی کوانت · AstraPulse Regime Flow';
-    case 'vortex_squeeze_pro':
-      return '🎯 استراتژی کوانت · Vortex Squeeze Breakout';
-    case 'chronos_vwap_reclaim':
-      return '🎯 استراتژی کوانت · Chronos Institutional VWAP';
-    case 'aegis_liquidity_sweep':
-      return '🎯 استراتژی کوانت · Aegis Liquidity Sweep';
-    case 'helios_mtf_breakout':
-      return '🎯 استراتژی کوانت · Helios Structural Donchian';
+      return '🏆 کپی‌ترید تاییدشده دلارینو';
     case 'nexus_quantum_matrix':
-      return '🎯 استراتژی کوانت · Nexus Quantum 6-Factor Matrix';
+    case 'dollarino_v01':
+      return '🎯 موتور کوانت · نکسوس کوانتوم (NEXUS-6X)';
+    case 'astra_pulse_v1':
+    case 'kbos_v11':
+      return '🎯 موتور کوانت · آسترا پالس (ASTRA-01)';
+    case 'vortex_squeeze_pro':
+      return '🎯 موتور کوانت · وُرتکس اسکوئیز (VORTEX-SQZ)';
+    case 'chronos_vwap_reclaim':
+      return '🎯 موتور کوانت · کرونوس VWAP (CHRONOS-VW)';
+    case 'aegis_liquidity_sweep':
+    case 'sp2l':
+      return '🎯 موتور کوانت · ایجس شکار نقدینگی (AEGIS-SWP)';
+    case 'helios_mtf_breakout':
+    case 'vibe_4h_daily_breakout':
+      return '🎯 موتور کوانت · هلیوس دونچین (HELIOS-MTF)';
+    case 'ema_trend_pullback':
+      return '🎯 موتور کوانت · پولبک روند EMA';
+    case 'signal_mixer':
+      return '🎯 موتور کوانت · میکسر ۸ کاناله';
     case 'custom_pine':
     case 'custom_python':
     case 'custom_visual':
-      return '💻 استراتژی اختصاصی Pine v6 / Python / Visual';
+      return '🎯 موتور کوانت · استراتژی شخصی (Pine v6 / Python)';
     case 'tradingview_webhook':
-      return '📡 وب‌هوک و آلرت TradingView';
+      return '📡 وب‌هوک TradingView';
     case 'telegram_channel':
       return '📡 کانال رسمی دلارینو';
     case 'manual_terminal':
-    case 'manual_desk':
     case 'manual_test':
-      return '⚡️ ترمینال معاملاتی دلارینو';
+      return '⚡️ ترمینال دستی دلارینو';
     default:
-      return key ? `🎯 موتور معاملاتی (${engineKey})` : '🎯 موتور منتخب دلارینو';
+      return key ? `🎯 موتور کوانت (${engineKey})` : '🎯 موتور کوانت منتخب دلارینو';
   }
 }
 
