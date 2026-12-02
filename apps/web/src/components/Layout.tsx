@@ -29,6 +29,7 @@ import {
   Sparkles,
   Sprout,
   Sun,
+  Trophy,
   Users,
   Wallet,
   X,
@@ -57,30 +58,39 @@ export function DollarinoCoinMark({ size = 40 }: { size?: number }) {
 }
 
 const SIMPLE_VIEWS: Array<{ id: NavTab; labelFa: string; labelEn: string; icon: typeof Home }> = [
-  { id: 'overview', labelFa: 'خانه و ربات خودکار', labelEn: 'Home & Auto Bot', icon: Home },
-  { id: 'markets', labelFa: 'بازارها و قیمت لحظه‌ای', labelEn: 'Markets & Live Prices', icon: Globe },
-  { id: 'vaults', labelFa: 'خزانه‌های هوشمند، نهنگ‌ها و شورای AI', labelEn: 'Smart Vaults, Whales & AI Council', icon: Shield },
-  { id: 'dex', labelFa: 'کیف‌پول Trust Wallet من', labelEn: 'My Trust Wallet', icon: Wallet },
-  { id: 'copy', labelFa: 'رادار، اسنایپر، کپی‌ترید و ریسک', labelEn: 'Radar, Sniper, Copy & Risk', icon: Users },
-  { id: 'portfolio', labelFa: 'پورتفوی و تاریخچه معاملات', labelEn: 'Unified Portfolio & Logs', icon: Wallet },
+  { id: 'overview', labelFa: 'خانه و ربات خودکار ۵ موتوره', labelEn: 'Home & 5-Engine Bot', icon: Home },
+  { id: 'vaults', labelFa: 'کیف‌پول هوشمند، ۳ خزانه و ۱۲ ولت', labelEn: 'Smart Vaults & 12 Wallets', icon: Wallet },
+  { id: 'whales', labelFa: 'لیدربرد نهنگ‌ها و ممیزی کپی‌ترید', labelEn: 'Whales & Copyability Audit', icon: Trophy },
+  { id: 'compound', labelFa: 'برنامه‌ریز سود مرکب ۷۰/۲۰/۱۰', labelEn: '70/20/10 Compound Planner', icon: Sprout },
+  { id: 'quantdesk', labelFa: 'ترمینال کوانت ۶ موتوره و بک‌تست', labelEn: '6-Engine Quant Desk & Backtest', icon: CandlestickChart },
+  { id: 'shield', labelFa: 'سپر ضدکلاهبرداری و اسکنر Honeypot', labelEn: 'Anti-Scam & Honeypot Shield', icon: Shield },
+  { id: 'coworker', labelFa: 'همکار AI، ژورنال و شورای ۴ نفره', labelEn: 'AI Coworker, Journal & Council', icon: Sparkles },
+  { id: 'markets', labelFa: 'بازارهای صرافی و فیوچرز Perp', labelEn: 'CEX & Perp DEX Markets', icon: Globe },
+  { id: 'portfolio', labelFa: 'پورتفوی یکپارچه و تاریخچه', labelEn: 'Unified Portfolio & Logs', icon: LayoutGrid },
   { id: 'pricing', labelFa: 'خزانه دلارینو و کارمزد ۳٪', labelEn: 'Treasury & 3% Fee', icon: CreditCard },
 ];
 
 const PRO_TRADING_VIEWS: Array<{ id: NavTab; labelFa: string; labelEn: string; icon: typeof LayoutDashboard }> = [
-  { id: 'overview', labelFa: 'نمای کلی', labelEn: 'Overview', icon: LayoutDashboard },
-  { id: 'terminal', labelFa: 'پایانه و چارت AI', labelEn: 'Terminal & Chart AI', icon: CandlestickChart },
-  { id: 'markets', labelFa: 'بازارها و فیوچرز Perp', labelEn: 'Markets & Perp DEX', icon: Globe },
-  { id: 'radar', labelFa: 'رادار و استراتژی شخصی', labelEn: 'Radar & Custom IDE', icon: Radar },
-  { id: 'aichat', labelFa: 'چت و تحلیل چارت AI', labelEn: 'AI Chat & Vision', icon: Sparkles },
-  { id: 'myai', labelFa: 'هوش مصنوعی من', labelEn: 'My AI Agent', icon: BrainCircuit },
+  { id: 'overview', labelFa: 'نمای کلی و ۵ موتور همزمان', labelEn: 'Overview & 5-Engine Hub', icon: LayoutDashboard },
+  { id: 'terminal', labelFa: 'پایانه صرافی و چارت AI', labelEn: 'CEX Terminal & Chart AI', icon: CandlestickChart },
+  { id: 'quantdesk', labelFa: 'میز کوانت ۶ موتوره و Perp', labelEn: '6-Engine Quant Desk & Perp', icon: Rocket },
+  { id: 'markets', labelFa: 'بازارها و فیوچرز Perp DEX', labelEn: 'Markets & Perp DEX', icon: Globe },
+  { id: 'radar', labelFa: 'استودیو Pine Script و وب‌هوک TV', labelEn: 'Pine Script IDE & TV Webhooks', icon: Radar },
+  { id: 'dexradar', labelFa: 'رادار زنده میم‌کوین و اسکلپ دکس', labelEn: 'Live Meme Radar & Quick Scalp', icon: Flame },
+  { id: 'aichat', labelFa: 'چت چندمدلی و تحلیل تصویر چارت', labelEn: 'Multi-Model Chat & Vision', icon: Sparkles },
+  { id: 'myai', labelFa: 'هوش مصنوعی قابل آموزش من', labelEn: 'My Trainable AI Agent', icon: BrainCircuit },
+  { id: 'coworker', labelFa: 'همکار صوتی AI، ژورنال و شورا', labelEn: 'AI Coworker, Journal & Council', icon: Bot },
 ];
 
 const PRO_WALLET_VIEWS: Array<{ id: NavTab; labelFa: string; labelEn: string; icon: typeof LayoutDashboard }> = [
-  { id: 'vaults', labelFa: 'خزانه‌های هوشمند ۳گانه و شورای AI', labelEn: 'Smart Vaults & AI Council', icon: Shield },
-  { id: 'copy', labelFa: 'رادار، اسنایپر، کپی‌ترید و ریسک', labelEn: 'Radar, Sniper, Copy & Risk', icon: Users },
-  { id: 'dex', labelFa: 'کیف‌پول Trust Wallet من', labelEn: 'My Trust Wallet', icon: Wallet },
-  { id: 'portfolio', labelFa: 'پورتفوی و تاریخچه معاملات', labelEn: 'Portfolio & Logs', icon: Wallet },
-  { id: 'services', labelFa: 'خدمات، پروفایل و فیلتر سیگنال', labelEn: 'Services & Signal Filters', icon: LayoutGrid },
+  { id: 'vaults', labelFa: 'کیف‌پول ۱۲گانـه و ۳ خزانه ایزوله', labelEn: '12-Wallet Hub & 3 Sub-Vaults', icon: Wallet },
+  { id: 'whales', labelFa: 'نهنگ‌های آن‌چین و شبیه‌ساز ۳۰ روزه', labelEn: 'Smart Whales & 30D Simulator', icon: Trophy },
+  { id: 'compound', labelFa: 'شکارچی و برنامه‌ریز سود مرکب', labelEn: '70/20/10 Compound Hunter', icon: Sprout },
+  { id: 'copy', labelFa: 'کپی‌ترید سایت، اسنایپر و ریسک', labelEn: 'Site Copy, Sniper & Risk', icon: Users },
+  { id: 'shield', labelFa: 'سپر ضداسکم، هانی‌پات و راگ‌پول', labelEn: 'Anti-Scam & Rugpull Shield', icon: Shield },
+  { id: 'dex', labelFa: 'کیف‌پول مستقیم Trust Wallet', labelEn: 'Direct Trust Wallet DApp', icon: Wallet },
+  { id: 'portfolio', labelFa: 'پورتفوی ۵گانه و کارت سود ضدجعل', labelEn: 'Portfolio & Profit Cards', icon: Image },
+  { id: 'services', labelFa: 'خدمات، پروفایل، اکستنشن و فیلترها', labelEn: 'Services, Extension & Filters', icon: LayoutGrid },
 ];
 
 const MAIN_VIEWS = [...PRO_TRADING_VIEWS, ...PRO_WALLET_VIEWS];
@@ -93,7 +103,13 @@ const ACCOUNT_VIEWS: Array<{ id: NavTab; labelFa: string; labelEn: string; icon:
 export function tabLabel(id: NavTab, lang: Lang): string {
   const isFa = lang === 'fa';
   if (id === 'aichat') return isFa ? 'چت هوش مصنوعی AI' : 'AI Chat & Vision';
-  if (id === 'vaults') return isFa ? 'خزانه‌های هوشمند ۳گانه و شورای AI' : 'Smart Vaults & AI Council';
+  if (id === 'vaults') return isFa ? 'کیف‌پول ۱۲گانه و ۳ خزانه هوشمند' : '12-Wallet Hub & 3 Sub-Vaults';
+  if (id === 'whales') return isFa ? 'لیدربرد نهنگ‌ها و شبیه‌ساز کپی‌ترید' : 'Smart Whales & 30D Simulator';
+  if (id === 'compound') return isFa ? 'برنامه‌ریز سود مرکب ۷۰/۲۰/۱۰' : '70/20/10 Compound Planner';
+  if (id === 'quantdesk') return isFa ? 'میز کوانت ۶ موتوره و بک‌تست' : '6-Engine Quant Desk';
+  if (id === 'dexradar') return isFa ? 'رادار زنده میم‌کوین و اسکلپ دکس' : 'Live Meme Radar & Scalp';
+  if (id === 'shield') return isFa ? 'سپر ضدکلاهبرداری و اسکنر Honeypot' : 'Anti-Scam & Honeypot Shield';
+  if (id === 'coworker') return isFa ? 'همکار صوتی AI، ژورنال و شورای ۴ نفره' : 'AI Coworker, Journal & Council';
   if (id === 'dex') return isFa ? 'کیف‌پول Trust Wallet من' : 'My Trust Wallet';
   if (id === 'markets') return isFa ? 'بازارها و فیوچرز Perp' : 'Markets & Perp DEX';
   if (id === 'copy') return isFa ? 'رادار، اسنایپر، کپی‌ترید و ریسک' : 'Radar, Sniper, Copy & Risk';

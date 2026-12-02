@@ -2602,6 +2602,52 @@ export function OverviewPage({
           </div>
         </section>
 
+        {/* Unified Dollarino V12 Super-Platform Quick Launchpad */}
+        <section className="panel rounded-[26px] p-4 sm:p-5 border border-[var(--line-strong)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-black text-main flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[var(--gold)]" />
+                <span>
+                  {isFa
+                    ? 'میز فرمان یکپارچه دلارینو V12 (خزانه‌های غیرحضانتی، سود مرکب ۷۰/۲۰/۱۰، نهنگ‌ها و ۶ موتور کوانت)'
+                    : 'Dollarino V12 Unified Command Deck (3 Sub-Vaults, 70/20/10 Compound, Whales & 6 Quant Engines)'}
+                </span>
+              </h2>
+              <p className="text-[11px] text-sub mt-0.5">
+                {isFa
+                  ? 'دسترسی سریع ۱-کلیکی به تمام ماژول‌های تخصصی ادغام‌شده بدون خلاصه‌سازی'
+                  : '1-click direct access to every full-featured module across CEX, Perp DEX, and On-Chain Smart Vaults'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {[
+              { id: 'vaults' as NavTab, fa: '۳ خزانه و ۱۲ کیف‌پول', en: '3 Vaults & 12 Wallets', subFa: 'Copy · Compound · Radar', subEn: 'Isolated Smart Vaults' },
+              { id: 'whales' as NavTab, fa: 'نهنگ‌های آن‌چین', en: 'Smart Whales', subFa: 'ممیزی Copyability + شبیه‌ساز', subEn: 'Audit & 30D Simulator' },
+              { id: 'compound' as NavTab, fa: 'سود مرکب ۷۰/۲۰/۱۰', en: '70/20/10 Compound', subFa: 'جدول پله‌ای و قفل سود', subEn: 'Stepwise Profit Lock' },
+              { id: 'quantdesk' as NavTab, fa: 'میز کوانت ۶ موتوره', en: '6-Engine Quant Desk', subFa: 'ASTRA · NEXUS · VORTEX', subEn: 'Zero-Lookahead Backtest' },
+              { id: 'shield' as NavTab, fa: 'سپر ضدکلاهبرداری', en: 'Anti-Scam Shield', subFa: 'اسکنر Honeypot و مالیات', subEn: 'Live Contract Audit' },
+              { id: 'coworker' as NavTab, fa: 'همکار AI و ژورنال', en: 'AI Coworker & Journal', subFa: 'شورای ۴ نفره هوش مصنوعی', subEn: '4-Agent Voting Council' },
+            ].map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => onNavigate(card.id)}
+                className="surface-soft hover:border-[var(--gold)] border hairline rounded-2xl p-3 text-start transition group cursor-pointer"
+              >
+                <div className="text-xs font-black text-main group-hover:text-[var(--gold)] transition truncate">
+                  {isFa ? card.fa : card.en}
+                </div>
+                <div className="text-[10px] text-dim mt-1 truncate">
+                  {isFa ? card.subFa : card.subEn}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
         {/* Unverified Account Banner in LIVE Mode */}
         {data.config.trading_mode === 'LIVE' && data.accountVerification && !data.accountVerification.verified && (
           <section className="rounded-[24px] p-4 border border-amber-500/40 bg-amber-500/12 flex flex-wrap items-center justify-between gap-3">
@@ -3703,6 +3749,53 @@ export function OverviewPage({
               </div>
             </button>
           )}
+        </div>
+      </section>
+
+      {/* Unified Dollarino V12 Super-Platform Pro Command Deck */}
+      <section className="panel rounded-[26px] p-4 sm:p-5 border border-[var(--line-strong)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-main flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[var(--gold)]" />
+              <span>
+                {isFa
+                  ? 'میز فرمان یکپارچه دلارینو V12 (خزانه‌های غیرحضانتی ۳گانه، سود مرکب ۷۰/۲۰/۱۰، نهنگ‌های آن‌چین و ۶ موتور کوانت)'
+                  : 'Dollarino V12 Unified Pro Deck (3 Sub-Vaults, 70/20/10 Compound, Smart Whales & 6 Quant Engines)'}
+              </span>
+            </h2>
+            <p className="text-[11px] text-sub mt-0.5">
+              {isFa
+                ? 'تمامی ماژول‌های هر دو پلتفرم به‌صورت ۱۰۰٪ کامل و بدون خلاصه‌سازی در منو و میز کار شما یکپارچه شده‌اند'
+                : 'Every full-featured module across CEX, Perp DEX, and On-Chain Smart Vaults working seamlessly together'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
+          {[
+            { id: 'vaults' as NavTab, fa: '۳ خزانه و ۱۲ ولت', en: '3 Vaults & 12 Wallets', subFa: 'Copy · Compound · Radar', subEn: 'Multi-Chain Vaults' },
+            { id: 'whales' as NavTab, fa: 'نهنگ‌ها و ممیزی', en: 'Whales & 30D Sim', subFa: 'Copyability + کشوی ۳ حدسود', subEn: 'Audit & 3-TP Drawer' },
+            { id: 'compound' as NavTab, fa: 'سود مرکب ۷۰/۲۰/۱۰', en: '70/20/10 Compound', subFa: 'جدول پله‌ای و قفل سود', subEn: 'Stepwise Profit Lock' },
+            { id: 'quantdesk' as NavTab, fa: 'کوانت ۶ موتوره', en: '6-Engine Quant Desk', subFa: 'ASTRA · NEXUS · VORTEX', subEn: 'Causal Backtester' },
+            { id: 'dexradar' as NavTab, fa: 'رادار میم و اسکلپ', en: 'Meme Radar & Scalp', subFa: 'شکار توکن + چارت زنده', subEn: 'Live DEX Quick Scalp' },
+            { id: 'shield' as NavTab, fa: 'سپر ضدکلاهبرداری', en: 'Anti-Scam Shield', subFa: 'اسکنر Honeypot و راگ‌پول', subEn: 'Live Contract Audit' },
+            { id: 'coworker' as NavTab, fa: 'همکار AI و ژورنال', en: 'AI Coworker & Council', subFa: 'ژورنال صوتی + شورای ۴ نفره', subEn: 'Voice Journal + Council' },
+          ].map((card) => (
+            <button
+              key={card.id}
+              type="button"
+              onClick={() => onNavigate(card.id)}
+              className="surface-soft hover:border-[var(--gold)] border hairline rounded-2xl p-3 text-start transition group cursor-pointer"
+            >
+              <div className="text-xs font-black text-main group-hover:text-[var(--gold)] transition truncate">
+                {isFa ? card.fa : card.en}
+              </div>
+              <div className="text-[10px] text-dim mt-1 truncate">
+                {isFa ? card.subFa : card.subEn}
+              </div>
+            </button>
+          ))}
         </div>
       </section>
 

@@ -67,9 +67,7 @@ const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage').then((m) 
 const TerminalPage = lazy(() => import('./pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
 const VerifyCardPage = lazy(() => import('./pages/VerifyCardPage').then((m) => ({ default: m.VerifyCardPage })));
 const WeeklyCardPage = lazy(() => import('./pages/WeeklyCardPage').then((m) => ({ default: m.WeeklyCardPage })));
-const UnifiedVaultAndCouncilPage = lazy(() =>
-  import('./pages/UnifiedVaultAndCouncilPage').then((m) => ({ default: m.UnifiedVaultAndCouncilPage }))
-);
+const WalletBotWorkspace = lazy(() => import('./walletbot/App'));
 
 function safeLsGet(key: string): string | null {
   try {
@@ -171,7 +169,32 @@ export function App() {
       return 'copy';
     }
     if (tab === 'cards') return 'card';
-    if (tab && ['overview', 'aichat', 'myai', 'terminal', 'markets', 'dex', 'radar', 'copy', 'portfolio', 'services', 'card', 'pricing', 'faq', 'admin'].includes(tab)) {
+    if (
+      tab &&
+      [
+        'overview',
+        'aichat',
+        'myai',
+        'terminal',
+        'quantdesk',
+        'markets',
+        'dex',
+        'vaults',
+        'whales',
+        'compound',
+        'dexradar',
+        'shield',
+        'coworker',
+        'radar',
+        'copy',
+        'portfolio',
+        'services',
+        'card',
+        'pricing',
+        'faq',
+        'admin',
+      ].includes(tab)
+    ) {
       return tab as NavTab;
     }
     return 'overview';
@@ -1375,10 +1398,33 @@ export function App() {
           onRefresh={loadSessionAndDashboard}
         />
       )}
-      {activeTab === 'vaults' && (
-        <UnifiedVaultAndCouncilPage
-          lang={lang}
-          onOpenTerminalSymbol={openTerminalWithSymbol}
+      {(activeTab === 'vaults' ||
+        activeTab === 'whales' ||
+        activeTab === 'compound' ||
+        activeTab === 'quantdesk' ||
+        activeTab === 'dexradar' ||
+        activeTab === 'shield' ||
+        activeTab === 'coworker') && (
+        <WalletBotWorkspace
+          embedded
+          forcedLang={lang}
+          forcedDark={look !== 'paper'}
+          externalWalletAddress={user.trust_wallet_address || user.trust_wallet_solana || user.trust_wallet_tron}
+          initialTab={
+            activeTab === 'whales'
+              ? 'traders'
+              : activeTab === 'compound'
+                ? 'compound'
+                : activeTab === 'quantdesk'
+                  ? 'quant'
+                  : activeTab === 'dexradar'
+                    ? 'radar'
+                    : activeTab === 'shield'
+                      ? 'shield'
+                      : activeTab === 'coworker'
+                        ? 'ai'
+                        : 'wallet'
+          }
         />
       )}
       {activeTab === 'copy' && (
